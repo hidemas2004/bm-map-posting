@@ -43,6 +43,20 @@
   `worker/records.ts` の `NEXT_REV`、READMEの「画面同期と楽観的排他制御」参照）。
 - 利用者向けの説明は `public/help.html`（メニューの「使い方」）。仕様を変えたら合わせて更新すること。
 
+## バージョン番号（`public/versions.json`）
+
+メニューの「バージョン情報」（`public/version.html`）は `public/versions.json` を表示する。
+**mainへマージするPRでは、必ず `versions.json` の先頭に1件追記すること**（新しい版が先頭）。
+
+- 番号はマージごとに 1.1, 1.2, … と上げる（1.9 の次は 1.10）。1.0 は 2026-11-28 時点の main（719f273）。
+- `migrations/` にファイルを追加するPRでは、メジャー番号を上げて `2.0` のようにし、
+  `"migration": "<ファイル名>"` を付ける（スキーマ変更かデータ移行かは問わない。
+  「メジャー番号が変わる更新は、デプロイ前にD1への適用が必要」と番号で判断できるようにするため）。
+- `date` はmainへマージした日、`summary` は利用者向けに1〜2行で簡潔に書く。
+- 同時に開いているPRが同じ番号を使っていたら、後からマージする側で番号を直す。
+- 画面の「反映日時」は、その地域へ `wrangler deploy` した日時（version_metadataバインディング。
+  `worker/config.ts` の `DEPLOYED_AT`）で、`versions.json` には書かない。
+
 ## 地域設定・境界データ（`/config.js`）
 
 `public/config.js`という静的ファイルは存在しない。`/config.js`へのリクエストは

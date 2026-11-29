@@ -121,6 +121,8 @@ export function appendEnvBlock(regionId, { workerName, d1DatabaseName, databaseI
 	const entryLines = [
 		`"${regionId}": {`,
 		`  "name": "${workerName}",`,
+		// デプロイ日時の取得用（worker/config.ts の DEPLOYED_AT。env間で継承されないため各envに書く）
+		`  "version_metadata": { "binding": "CF_VERSION_METADATA" },`,
 		`  "d1_databases": [`,
 		`    {`,
 		`      "binding": "DB",`,

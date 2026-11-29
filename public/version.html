@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポスティング管理 バージョン情報</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .version-main { max-width: 720px; }
+  .version-card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 16px; margin-bottom: 16px; }
+  .version-current { font-size: 28px; font-weight: 700; margin: 0 0 8px; }
+  .version-meta { margin: 0; font-size: 14px; color: #4b5563; line-height: 1.7; }
+  .version-history-title { font-size: 15px; margin: 0 0 8px; }
+  .version-history { list-style: none; margin: 0; padding: 0; }
+  .version-history li { padding: 10px 0; border-bottom: 1px solid #e5e7eb; }
+  .version-history li:last-child { border-bottom: none; }
+  .version-history .head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .version-history .num { font-weight: 700; font-size: 15px; }
+  .version-history .date { font-size: 13px; color: #6b7280; }
+  .version-history .summary { margin: 4px 0 0; font-size: 14px; line-height: 1.6; }
+  .version-history .migration { margin: 4px 0 0; font-size: 12px; color: #b45309; }
+</style>
+</head>
+<body class="list-page">
+<header id="header">
+  <div class="header-row">
+    <h1>バージョン情報</h1>
+    <div class="header-actions">
+      <a href="/" id="back-link">地図に戻る</a>
+    </div>
+  </div>
+</header>
+<main class="list-main version-main">
+  <section class="version-card">
+    <p class="version-current" id="current-version"></p>
+    <p class="version-meta" id="version-meta"></p>
+  </section>
+  <section class="version-card">
+    <h2 class="version-history-title">変更履歴</h2>
+    <ul class="version-history" id="version-history"></ul>
+  </section>
+</main>
+<script src="/config.js"></script>
+<script src="/version.js"></script>
+</body>
+</html>
