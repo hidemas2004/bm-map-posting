@@ -12,9 +12,11 @@
   // d1_databasesを含む実際のデプロイ対象は必ず env.<地域ID> として追加する
   // （`wrangler dev`/`wrangler deploy` を --env 無しで実行すると DB バインディングが無く
   // 意図的に失敗する。「無名のデフォルト環境」は存在しない設計。詳細はREADME「複数地域の並行運用」）。
+  // version_metadata（デプロイ日時の取得用。メニューの「バージョン情報」に表示）はenv間で継承されないため、各envに書く。
   "env": {
     "staging": {
       "name": "bm-map-posting-staging",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -33,6 +35,7 @@
     },
     "14213-yamato": {
       "name": "bm-map-posting-14213-yamato",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -51,6 +54,7 @@
     },
     "14206-odawara": {
       "name": "bm-map-posting-14206-odawara",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -69,6 +73,7 @@
     },
     "14203-hiratsuka": {
       "name": "bm-map-posting-14203-hiratsuka",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -87,6 +92,7 @@
     },
     "14117-aoba": {
       "name": "bm-map-posting-14117-aoba",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -105,6 +111,7 @@
     },
     "14112-asahi": {
       "name": "bm-map-posting-14112-asahi",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -123,6 +130,7 @@
     },
     "14205-fujisawa": {
       "name": "bm-map-posting-14205-fujisawa",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",

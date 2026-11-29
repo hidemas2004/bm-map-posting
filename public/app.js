@@ -1362,6 +1362,17 @@ document.addEventListener('click', (e) => {
 	if (!menuPanel.contains(e.target) && e.target !== menuButton) menuPanel.classList.remove('show');
 });
 
+// メニューの「バージョン情報」に現在のバージョン番号を添える（public/versions.json の先頭が最新）。
+// 取得できなくても項目名が番号なしになるだけなので、エラーは表示しない
+fetch('/versions.json', { cache: 'no-cache' })
+	.then((res) => res.json())
+	.then((versions) => {
+		if (versions[0]?.version) {
+			document.getElementById('version-link').textContent = `バージョン情報（${versions[0].version}）`;
+		}
+	})
+	.catch(() => {});
+
 document.getElementById('logout-button').addEventListener('click', () => {
 	sessionStorage.removeItem(SESSION_KEY);
 	location.href = '/login.html';

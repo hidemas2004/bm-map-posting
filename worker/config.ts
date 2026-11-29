@@ -14,6 +14,9 @@ export interface ConfigEnv {
 	MAP_CENTER_LNG: number;
 	MAP_ZOOM: number;
 	HAS_CHOME_BOUNDARY: boolean;
+	// wrangler.jsonc の各envの version_metadata。timestamp はその地域へデプロイ（アップロード）した日時（ISO 8601）。
+	// ローカル（wrangler dev）では値が入らないことがあるため任意扱い
+	CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
 }
 
 export function buildConfigResponse(env: ConfigEnv): string {
@@ -38,6 +41,9 @@ const MAP_INITIAL_ZOOM = ${env.MAP_ZOOM};
 
 // 境界GeoJSONの配置パス（地域ごとに固有のパスを持つため差し替え不要）
 const BOUNDARY_GEOJSON_PATH = ${JSON.stringify(boundaryPath)};
+
+// この地域へデプロイした日時（ISO 8601。取得できない場合はnull）。メニューの「バージョン情報」に表示する
+const DEPLOYED_AT = ${JSON.stringify(env.CF_VERSION_METADATA?.timestamp || null)};
 ${chomeBoundaryBlock}
 // 区画の境界線（グレー塗りの区画・境界線のみ表示の区画などで共通に使う）
 const UNASSIGNED_BOUNDARY_COLOR = '#2563eb';
