@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポスティング管理 計画参照</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .plans-table td.actions { display: flex; gap: 6px; }
+  .plans-table td.num { text-align: right; }
+  .plans-table button {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff;
+    font-size: 13px; cursor: pointer;
+  }
+  .plans-table button.primary { border-color: #2563eb; background: #2563eb; color: #fff; }
+  .plans-table button.danger { border-color: #fca5a5; color: #b91c1c; }
+  .plans-table button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .plans-empty { padding: 16px; color: #6b7280; font-size: 14px; }
+  .plans-footer { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .plans-footer button {
+    padding: 8px 14px; border-radius: 6px; border: none; background: #2563eb; color: #fff;
+    font-size: 14px; cursor: pointer;
+  }
+  .plans-footer button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .plans-status { font-size: 13px; color: #4b5563; }
+  .plans-status.error { color: #b91c1c; }
+</style>
+</head>
+<body class="list-page">
+<header id="header">
+  <div class="header-row">
+    <h1>計画参照</h1>
+    <div class="header-actions">
+      <a href="/" id="back-link">地図に戻る</a>
+    </div>
+  </div>
+</header>
+<main class="list-main">
+  <div class="data-table-wrap">
+    <table class="data-table plans-table">
+      <thead>
+        <tr><th>ファイル名</th><th>サイズ</th><th>更新日時</th><th></th></tr>
+      </thead>
+      <tbody id="plans-tbody"></tbody>
+    </table>
+    <p class="plans-empty" id="plans-empty" style="display:none;">計画資料はまだありません。</p>
+  </div>
+  <div class="plans-footer">
+    <button type="button" id="upload-button" style="display:none;">アップロード</button>
+    <input type="file" id="upload-input" accept="application/pdf,.pdf" multiple hidden>
+    <span class="plans-status" id="plans-status"></span>
+  </div>
+</main>
+<script src="/plans.js"></script>
+</body>
+</html>

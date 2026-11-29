@@ -10,6 +10,7 @@ import { createComment, deleteComment, listComments, updateComment, type Comment
 import { queryTracks, startTrack, stopTrack, submitTrackPoints, type GpsTracksEnv } from './gps_tracks';
 import { getHistorySummary, type HistorySummaryEnv } from './history_summary';
 import { buildConfigResponse, type ConfigEnv } from './config';
+import { createPlanLink, deletePlan, listPlans, servePlanFile, uploadPlan, type PlansEnv } from './plans';
 import { errorResponse } from './errors';
 
 export interface Env
@@ -24,6 +25,7 @@ export interface Env
 		CommentsEnv,
 		GpsTracksEnv,
 		HistorySummaryEnv,
+		PlansEnv,
 		ConfigEnv {
 	ASSETS: { fetch(request: Request): Promise<Response> };
 }
@@ -50,6 +52,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
 		if (url.pathname === '/api/login' && request.method === 'POST') {
 			return handleLogin(request, env);
+		}
+		// 計画資料の参照・ダウンロード（署名付きURLで確認するため、/api/ の認証の外に置く。worker/plans.ts）
+		const planFileMatch = url.pathname.match(/^\/plans\/file\/([^/]+)$/);
+		if (planFileMatch && request.method === 'GET') {
+			return servePlanFile(env, planFileMatch[1], url);
 		}
 		if (url.pathname === '/api/users/active' && request.method === 'GET') {
 			return listActiveUsers(env);
@@ -83,6 +90,22 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			}
 			if (url.pathname === '/api/history-summary' && request.method === 'GET') {
 				return getHistorySummary(env, url);
+			}
+			if (url.pathname === '/api/plans' && request.method === 'GET') {
+				return listPlans(env);
+			}
+			const planLinkMatch = url.pathname.match(/^\/api\/plans\/([^/]+)\/link$/);
+			if (planLinkMatch && request.method === 'POST') {
+				return createPlanLink(env, planLinkMatch[1]);
+			}
+			const planMatch = url.pathname.match(/^\/api\/plans\/([^/]+)$/);
+			if (planMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
+				const admin = await requireAdmin(request, env);
+				if (!admin) {
+					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
+				}
+				if (request.method === 'DELETE') return deletePlan(env, planMatch[1]);
+				return uploadPlan(request, env, planMatch[1], url.searchParams.get('overwrite') === '1', admin);
 			}
 			if (url.pathname === '/api/terms' && request.method === 'GET') {
 				return listTerms(env);

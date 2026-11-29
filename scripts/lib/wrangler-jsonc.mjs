@@ -110,7 +110,7 @@ function insertBeforeClose(text, closeBraceIndex, newLines, indent) {
  * vars を渡した場合、地域固有の環境変数（表示名・地図初期座標・境界データの有無等）も
  * 併せて書き込む（worker/config.ts が /config.js を動的生成する際に参照する）。
  */
-export function appendEnvBlock(regionId, { workerName, d1DatabaseName, databaseId, vars }) {
+export function appendEnvBlock(regionId, { workerName, d1DatabaseName, databaseId, plansBucketName, vars }) {
 	if (envExists(regionId)) {
 		throw new Error(`env.${regionId} は既にwrangler.jsoncに存在します`);
 	}
@@ -129,7 +129,9 @@ export function appendEnvBlock(regionId, { workerName, d1DatabaseName, databaseI
 		`      "database_name": "${d1DatabaseName}",`,
 		`      "database_id": "${databaseId}"`,
 		`    }`,
-		`  ]${vars ? ',' : ''}`,
+		`  ],`,
+		// 計画資料のPDF置き場（worker/plans.ts。バケットは new-region.mjs が作成する）
+		`  "r2_buckets": [{ "binding": "PLANS", "bucket_name": "${plansBucketName ?? `bm-posting-plans-${regionId}`}" }]${vars ? ',' : ''}`,
 	];
 	if (vars) {
 		const varEntries = Object.entries(vars);

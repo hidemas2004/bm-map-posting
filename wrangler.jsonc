@@ -13,6 +13,7 @@
   // （`wrangler dev`/`wrangler deploy` を --env 無しで実行すると DB バインディングが無く
   // 意図的に失敗する。「無名のデフォルト環境」は存在しない設計。詳細はREADME「複数地域の並行運用」）。
   // version_metadata（デプロイ日時の取得用。メニューの「バージョン情報」に表示）はenv間で継承されないため、各envに書く。
+  // r2_buckets（計画資料のPDF置き場。worker/plans.ts）も地域ごとに別のバケットを持つ（bm-posting-plans-<地域ID>）。
   "env": {
     "staging": {
       "name": "bm-map-posting-staging",
@@ -24,6 +25,7 @@
           "database_id": "972ced08-252f-46f2-b143-040ada84c6b0"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-staging" }],
       "vars": {
         "REGION_ID": "14213-yamato",
         "REGION_DISPLAY_NAME": "大和市",
@@ -43,6 +45,7 @@
           "database_id": "33663a66-7b1e-4bf4-952d-d77c2b8ab852"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14213-yamato" }],
       "vars": {
         "REGION_ID": "14213-yamato",
         "REGION_DISPLAY_NAME": "大和市",
@@ -62,6 +65,7 @@
           "database_id": "99601ab9-bf43-4b04-9703-61e9a08d3e08"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14206-odawara" }],
       "vars": {
         "REGION_ID": "14206-odawara",
         "REGION_DISPLAY_NAME": "小田原市",
@@ -81,6 +85,7 @@
           "database_id": "c08e0625-f148-4455-ae70-0e519505ecb0"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14203-hiratsuka" }],
       "vars": {
         "REGION_ID": "14203-hiratsuka",
         "REGION_DISPLAY_NAME": "平塚市",
@@ -100,6 +105,7 @@
           "database_id": "bdc6d5cf-6cde-4172-861d-1d60786eb8b9"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14117-aoba" }],
       "vars": {
         "REGION_ID": "14117-aoba",
         "REGION_DISPLAY_NAME": "横浜市青葉区",
@@ -119,6 +125,7 @@
           "database_id": "f39de2ec-9558-4d1c-8660-df34662f0634"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14112-asahi" }],
       "vars": {
         "REGION_ID": "14112-asahi",
         "REGION_DISPLAY_NAME": "横浜市旭区",
@@ -138,6 +145,7 @@
           "database_id": "3796277d-44d6-4124-b71f-d69350cde0bc"
         }
       ],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14205-fujisawa" }],
       "vars": {
         "REGION_ID": "14205-fujisawa",
         "REGION_DISPLAY_NAME": "藤沢市",

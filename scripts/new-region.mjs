@@ -282,12 +282,31 @@ async function main() {
 		writeFileSync(metaPath, JSON.stringify(meta, null, 2));
 	}
 
+	// --- R2バケット作成（計画資料のPDF置き場。worker/plans.ts） ---
+	// wrangler.jsonc に書いたバケットが存在しないとデプロイが失敗するため、env追記の前に作る
+	const plansBucketName = `bm-posting-plans-${regionId}`;
+	if (!meta.plansBucketCreated) {
+		console.log('\n--- R2バケット作成（計画資料） ---');
+		const proceed = await confirm(`本番Cloudflare上に新しいR2バケット「${plansBucketName}」を作成します。よろしいですか？`, {
+			defaultValue: true,
+		});
+		if (!proceed) {
+			console.log('中断しました。');
+			closePrompt();
+			return;
+		}
+		run(NPX, ['wrangler', 'r2', 'bucket', 'create', plansBucketName]);
+		meta.plansBucketCreated = true;
+		writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+	}
+
 	// --- wrangler.jsonc へのenv追記 ---
 	if (!envExists(regionId)) {
 		appendEnvBlock(regionId, {
 			workerName,
 			d1DatabaseName,
 			databaseId,
+			plansBucketName,
 			vars: {
 				REGION_ID: regionId,
 				REGION_DISPLAY_NAME: meta.displayName,
