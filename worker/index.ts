@@ -96,7 +96,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			}
 			const planLinkMatch = url.pathname.match(/^\/api\/plans\/([^/]+)\/link$/);
 			if (planLinkMatch && request.method === 'POST') {
-				return createPlanLink(env, planLinkMatch[1], url.searchParams.get('download') === '1');
+				return createPlanLink(env, planLinkMatch[1]);
 			}
 			const planMatch = url.pathname.match(/^\/api\/plans\/([^/]+)$/);
 			if (planMatch && (request.method === 'PUT' || request.method === 'DELETE')) {

@@ -1,6 +1,7 @@
-// 計画参照（計画資料のPDFの一覧・参照・ダウンロード。アップロードと削除は管理者のみ）。
-// サーバー側は worker/plans.ts。参照・ダウンロードは、ボタンを押したときに5分間だけ有効なURLをもらって開く
+// 計画参照（計画資料のPDFの一覧・参照。アップロードと削除は管理者のみ）。
+// サーバー側は worker/plans.ts。参照は、ボタンを押したときに5分間だけ有効なURLをもらって新しいタブで開く
 // （新しいタブで直接開く場合は Authorization ヘッダを付けられないため）。
+// ダウンロードボタンは置かない（ブラウザのPDF表示画面から保存できる。スマホでは参照と区別されないため）。
 const SESSION_KEY = 'bm_posting_session';
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -79,10 +80,8 @@ function addButton(parent, label, className, onClick) {
 	parent.appendChild(button);
 }
 
-async function requestLink(name, download) {
-	const res = await apiFetch(`/api/plans/${encodeURIComponent(name)}/link${download ? '?download=1' : ''}`, {
-		method: 'POST',
-	});
+async function requestLink(name) {
+	const res = await apiFetch(`/api/plans/${encodeURIComponent(name)}/link`, { method: 'POST' });
 	const data = await res.json();
 	if (!res.ok) throw new Error(data.error ?? 'リンクの取得に失敗しました');
 	return data.url;
@@ -92,25 +91,11 @@ async function requestLink(name, download) {
 async function openPlan(name) {
 	const tab = window.open('', '_blank');
 	try {
-		const url = await requestLink(name, false);
+		const url = await requestLink(name);
 		if (tab) tab.location.href = url;
 		else location.href = url;
 	} catch (e) {
 		if (tab) tab.close();
-		showStatus(e.message, true);
-	}
-}
-
-async function downloadPlan(name) {
-	try {
-		const url = await requestLink(name, true);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = name;
-		document.body.appendChild(a);
-		a.click();
-		a.remove();
-	} catch (e) {
 		showStatus(e.message, true);
 	}
 }
@@ -145,7 +130,6 @@ async function loadPlans() {
 		addCell(row, formatDateTime(f.uploaded_at));
 		const actions = addCell(row, '', 'actions');
 		addButton(actions, '参照', 'primary', () => openPlan(f.name));
-		addButton(actions, 'ダウンロード', '', () => downloadPlan(f.name));
 		if (isAdmin) addButton(actions, '削除', 'danger', (button) => deletePlan(f.name, button));
 		tbody.appendChild(row);
 	}

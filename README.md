@@ -461,7 +461,7 @@ npm run new-region
 `bm-posting-plans-<地域ID>`（stagingは`bm-posting-plans-staging`）に置く。D1は使わない。
 `wrangler.jsonc`に書いたバケットが無いとデプロイが失敗するため、新しい地域では`npm run new-region`が
 D1と一緒に作成する（手動なら`npx wrangler r2 bucket create bm-posting-plans-<地域ID>`）。
-参照・ダウンロードのURLは`SESSION_SECRET`で署名した5分間だけ有効なもので、`SESSION_SECRET`を
+参照のURLは`SESSION_SECRET`で署名した5分間だけ有効なもので、`SESSION_SECRET`を
 変えると発行済みのURLは使えなくなる（画面から開き直せばよい）。
 
 ### 地域ごとの反映状況（2026-11-29時点）

@@ -3,9 +3,10 @@
  * 本体は地域ごとの R2 バケット（wrangler.jsonc の各envの r2_buckets、binding: PLANS）に、
  * ファイル名そのものをキーとして置く。アップロードした人・日時は customMetadata に持つ（D1は使わない）。
  *
- * ブラウザで直接開く（参照）・保存する（ダウンロード）ときは Authorization ヘッダを付けられないため、
+ * ブラウザで直接開く（参照）ときは Authorization ヘッダを付けられないため、
  * ログイン済みのAPI（POST /api/plans/<名前>/link）で5分間だけ有効な署名付きURLを発行し、
  * 署名を確かめたうえで GET /plans/file/<名前> から返す。署名鍵は SESSION_SECRET（worker/auth.ts と共通）。
+ * ダウンロード専用の口は設けない（ブラウザのPDF表示画面から保存でき、スマホでは区別して扱われないため）。
  */
 import { fromBase64Url, hmacKey, toBase64Url, type SessionUser } from './auth';
 
@@ -98,33 +99,34 @@ export async function deletePlan(env: PlansEnv, encodedName: string): Promise<Re
 	return Response.json({ ok: true });
 }
 
-// 署名の対象（ファイル名・期限・参照かダウンロードか）。先頭の 'plan-file' はログイン用トークンの署名と区別するため
-function linkMessage(name: string, exp: number, download: boolean): Uint8Array {
-	return new TextEncoder().encode(`plan-file\n${name}\n${exp}\n${download ? 1 : 0}`);
+// 署名の対象（ファイル名・期限）。先頭の 'plan-file' はログイン用トークンの署名と区別するため
+function linkMessage(name: string, exp: number): Uint8Array {
+	return new TextEncoder().encode(`plan-file\n${name}\n${exp}`);
 }
 
-async function sign(env: PlansEnv, name: string, exp: number, download: boolean): Promise<string> {
+async function sign(env: PlansEnv, name: string, exp: number): Promise<string> {
 	const key = await hmacKey(env.SESSION_SECRET);
-	return toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, linkMessage(name, exp, download))));
+	return toBase64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, linkMessage(name, exp))));
 }
 
-/** 参照・ダウンロード用の、5分間だけ有効なURLを返す */
-export async function createPlanLink(env: PlansEnv, encodedName: string, download: boolean): Promise<Response> {
+/** 参照用の、5分間だけ有効なURLを返す */
+export async function createPlanLink(env: PlansEnv, encodedName: string): Promise<Response> {
 	const name = decodeName(encodedName);
 	if (!name) return Response.json({ error: 'ファイル名が不正です' }, { status: 400 });
 	if (!(await env.PLANS.head(name))) {
 		return Response.json({ error: 'ファイルが見つかりません（削除された可能性があります）' }, { status: 404 });
 	}
 	const exp = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS;
-	const sig = await sign(env, name, exp, download);
-	const params = new URLSearchParams({ exp: String(exp), dl: download ? '1' : '0', sig });
+	const sig = await sign(env, name, exp);
+	const params = new URLSearchParams({ exp: String(exp), sig });
 	return Response.json({ url: `/plans/file/${encodeURIComponent(name)}?${params}` });
 }
 
-function contentDisposition(name: string, download: boolean): string {
+function contentDisposition(name: string): string {
+	// ブラウザで表示し（inline）、表示画面から保存するときの名前を渡す。
 	// 日本語名は filename* で渡し、古いブラウザ向けの filename には ASCII に置き換えた名前を入れる
 	const fallback = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-	return `${download ? 'attachment' : 'inline'}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+	return `inline; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
 /** 署名付きURL（createPlanLink が発行）からPDFを返す。Authorizationヘッダは見ない */
@@ -137,7 +139,6 @@ export async function servePlanFile(env: PlansEnv, encodedName: string, url: URL
 
 	const name = decodeName(encodedName);
 	const exp = Number(url.searchParams.get('exp'));
-	const download = url.searchParams.get('dl') === '1';
 	const sig = url.searchParams.get('sig') ?? '';
 	if (!name || !Number.isInteger(exp) || exp < Math.floor(Date.now() / 1000)) return forbidden();
 
@@ -148,7 +149,7 @@ export async function servePlanFile(env: PlansEnv, encodedName: string, url: URL
 		return forbidden();
 	}
 	const key = await hmacKey(env.SESSION_SECRET);
-	if (!(await crypto.subtle.verify('HMAC', key, sigBytes, linkMessage(name, exp, download)))) return forbidden();
+	if (!(await crypto.subtle.verify('HMAC', key, sigBytes, linkMessage(name, exp)))) return forbidden();
 
 	const obj = await env.PLANS.get(name);
 	if (!obj) {
@@ -161,7 +162,7 @@ export async function servePlanFile(env: PlansEnv, encodedName: string, url: URL
 		headers: {
 			'content-type': 'application/pdf',
 			'content-length': String(obj.size),
-			'content-disposition': contentDisposition(name, download),
+			'content-disposition': contentDisposition(name),
 			'cache-control': 'private, no-store',
 			'x-content-type-options': 'nosniff',
 		},
