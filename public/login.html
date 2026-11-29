@@ -17,15 +17,20 @@
            font-weight: 700; cursor: pointer; }
   button:disabled { opacity: 0.6; cursor: not-allowed; }
   p.error { color: #f87171; font-size: 13px; margin: 0; min-height: 16px; }
+  /* ブラウザのパスワード保存機能向けのユーザー名欄（画面には出さない）。
+     type="hidden" や display:none はブラウザに無視されることがあるため、視覚的に隠すだけにする */
+  .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+                     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 </style>
 </head>
 <body>
-<form id="login-form">
+<form id="login-form" method="post" action="/login.html">
   <h1>ポスティング管理</h1>
-  <select id="user-id" required>
+  <input type="text" id="username" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" class="visually-hidden">
+  <select id="user-id" name="user_id" autocomplete="off" required>
     <option value="" disabled selected>ユーザーIDを選択</option>
   </select>
-  <input type="password" id="passphrase" placeholder="合言葉" required autocomplete="current-password">
+  <input type="password" id="passphrase" name="password" placeholder="合言葉" required autocomplete="current-password">
   <button type="submit">ログイン</button>
   <p class="error" id="error-message"></p>
 </form>
