@@ -9,6 +9,7 @@ import { importPollingStations, listPollingStations, type PollingStationsEnv } f
 import { createComment, deleteComment, listComments, updateComment, type CommentsEnv } from './comments';
 import { queryTracks, startTrack, stopTrack, submitTrackPoints, type GpsTracksEnv } from './gps_tracks';
 import { getHistorySummary, type HistorySummaryEnv } from './history_summary';
+import { getAssigneeSummary, type AssigneeSummaryEnv } from './assignee_summary';
 import { buildConfigResponse, type ConfigEnv } from './config';
 import { createPlanLink, deletePlan, listPlans, servePlanFile, uploadPlan, type PlansEnv } from './plans';
 import { errorResponse } from './errors';
@@ -25,6 +26,7 @@ export interface Env
 		CommentsEnv,
 		GpsTracksEnv,
 		HistorySummaryEnv,
+		AssigneeSummaryEnv,
 		PlansEnv,
 		ConfigEnv {
 	ASSETS: { fetch(request: Request): Promise<Response> };
@@ -90,6 +92,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			}
 			if (url.pathname === '/api/history-summary' && request.method === 'GET') {
 				return getHistorySummary(env, url);
+			}
+			if (url.pathname === '/api/assignee-summary' && request.method === 'GET') {
+				const admin = await requireAdmin(request, env);
+				if (!admin) {
+					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
+				}
+				return getAssigneeSummary(env, url.searchParams.get('term_id'));
 			}
 			if (url.pathname === '/api/plans' && request.method === 'GET') {
 				return listPlans(env);

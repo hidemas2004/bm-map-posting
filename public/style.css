@@ -152,7 +152,7 @@ body.list-page #header a#back-link {
 /* widthを指定せず内容に応じて広がるようにする（そうしないと横スクロールが発生しない） */
 .data-table { border-collapse: separate; border-spacing: 0; font-size: 13px; white-space: nowrap; }
 .data-table th, .data-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
-.data-table th { background: #f9fafb; position: sticky; top: 0; z-index: 2; }
+.data-table th { background: #f9fafb; position: sticky; top: 0; z-index: 2; vertical-align: top; }
 .data-table tbody tr:hover td:not(.sticky-col) { background: #f9fafb; }
 .status-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; color: #fff; }
 /* 見出し行(見出し行固定)・先頭列(列固定)。leftの実値はJS側で計算して設定する */
@@ -163,6 +163,41 @@ body.list-page #header a#back-link {
 .data-table td.delta-minus { color: #dc2626; }
 .data-table td.empty-row { text-align: center; color: #6b7280; padding: 24px; }
 .data-table tfoot td { font-weight: 600; background: #f9fafb; border-top: 2px solid #d1d5db; }
+/* 数値列は右寄せ。明細の先頭に置く合計行（担当者一覧）は太字にし、下に区切り線を引く */
+.data-table th.num, .data-table td.num { text-align: right; }
+.data-table th.date, .data-table td.date { text-align: center; }
+.data-table tr.total-row td { font-weight: 600; background: #f9fafb; border-bottom: 2px solid #d1d5db; }
+/* 見出しを押すと並べ替える表（担当者一覧）。並べ替え中の列には ▲(昇順)/▼(降順) を付ける */
+.data-table th.sortable { cursor: pointer; user-select: none; }
+.data-table th.sortable:hover { background: #eef2ff; }
+.data-table th.sortable[data-dir="asc"]::after { content: " ▲"; font-size: 10px; }
+.data-table th.sortable[data-dir="desc"]::after { content: " ▼"; font-size: 10px; }
+/* 表の幅に合わせて囲む（表の右に余白の白い枠を出さない。担当者一覧）。中のツールバーも表と同じ幅になる */
+.fit-block { width: fit-content; max-width: 100%; }
+/* 担当者一覧のツールバー。ターム選択に続けて稼働状況の各項目を左から並べ、幅が足りなくなったところで折り返す
+   （.term-stats は display: contents で、中の項目をツールバーの並びに直接加える） */
+/* width: 0 + min-width: 100% で、外枠（.fit-block）の幅を表だけで決めさせ、ツールバーはその幅で折り返す
+   （ツールバーの方が長いと、外枠が広がって表の右に余白ができるため） */
+.summary-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 12px;
+  width: 0; min-width: 100%;
+}
+.summary-toolbar .term-label { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 14px; white-space: nowrap; }
+.summary-toolbar select {
+  min-width: 0; max-width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #d1d5db; font-size: 14px;
+  text-overflow: ellipsis;
+}
+.term-stats { display: contents; }
+.term-stats > span { font-size: 13px; color: #374151; white-space: nowrap; }
+@media (max-width: 480px) {
+  .summary-toolbar { gap: 6px 10px; }
+}
+/* 先頭列（担当者）を横スクロールしても常に表示する。背景は行・見出し・合計行に合わせる */
+.data-table .first-col { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 2px 0 3px -1px rgba(0,0,0,0.15); }
+.data-table th.first-col { z-index: 3; background: #f9fafb; }
+.data-table th.first-col.sortable:hover { background: #eef2ff; }
+.data-table tr.total-row td.first-col { background: #f9fafb; }
+.term-stats b { font-weight: 600; color: #111827; }
 
 .import-section {
   background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
