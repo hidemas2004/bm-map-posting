@@ -6,51 +6,195 @@
 <title>ポスティング管理 計画参照</title>
 <link rel="stylesheet" href="/style.css">
 <style>
-  .plans-table td.actions { display: flex; gap: 6px; }
-  .plans-table td.num { text-align: right; }
-  .plans-table button {
-    padding: 6px 12px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff;
-    font-size: 13px; cursor: pointer;
+  /* 上部（ヘッダ）は固定し、本文だけをスクロールさせる。
+     #header に overflow を付けないこと（CLAUDE.md「CSS上の注意」） */
+  body.plan-page #header { position: sticky; top: 0; }
+  /* style.css の html, body { height: 100% } のままだと、sticky のヘッダが body（画面1枚分の高さ）の
+     範囲でしか留まらず、それより下へスクロールすると消えるため、body の高さを内容に合わせる */
+  body.plan-page { height: auto; min-height: 100%; }
+  /* display:flex 等を指定した要素でも hidden 属性で隠れるようにする */
+  body.plan-page [hidden] { display: none !important; }
+  body.plan-page .header-actions { flex-wrap: wrap; justify-content: flex-end; }
+  /* style.css の .header-actions button は地図画面のアイコン用に幅42pxで固定しているため、文字のボタン向けに戻す */
+  body.plan-page #header .header-actions button {
+    width: auto; padding: 6px 10px; border-radius: 6px; border: 1px solid #374151; background: #1f2937;
+    color: #f3f4f6; font-size: 13px; cursor: pointer; white-space: nowrap;
   }
-  .plans-table button.primary { border-color: #2563eb; background: #2563eb; color: #fff; }
-  .plans-table button.danger { border-color: #fca5a5; color: #b91c1c; }
-  .plans-table button:disabled { opacity: 0.6; cursor: not-allowed; }
-  .plans-empty { padding: 16px; color: #6b7280; font-size: 14px; }
-  .plans-footer { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .plans-footer button {
-    padding: 8px 14px; border-radius: 6px; border: none; background: #2563eb; color: #fff;
-    font-size: 14px; cursor: pointer;
+  body.plan-page #header .header-actions button.primary { background: #2563eb; border-color: #2563eb; }
+  body.plan-page #header .header-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
+  /* 編集中のツールバーは1行に収め、はみ出す分は横スクロールにする（ヘッダの高さを抑えるため） */
+  .plan-toolbar { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 8px; }
+  #header .plan-toolbar button {
+    padding: 5px 9px; border-radius: 6px; border: 1px solid #374151; background: #1f2937;
+    color: #f3f4f6; font-size: 13px; cursor: pointer; white-space: nowrap; flex: none;
   }
-  .plans-footer button:disabled { opacity: 0.6; cursor: not-allowed; }
-  .plans-status { font-size: 13px; color: #4b5563; }
-  .plans-status.error { color: #b91c1c; }
+  #header .plan-toolbar button:disabled { opacity: 0.5; }
+  #header .plan-toolbar button.active { background: #2563eb; border-color: #2563eb; }
+  /* 文字サイズの切り替え（小さいA＝標準、大きいA＝大）。選択中のほうを強調する */
+  .font-size-switch { display: inline-flex; }
+  body.plan-page #header .font-size-switch button { min-width: 32px; padding: 4px 8px; line-height: 1; }
+  body.plan-page #header .font-size-switch button:first-child { border-radius: 6px 0 0 6px; font-size: 12px; }
+  body.plan-page #header .font-size-switch button:last-child { border-radius: 0 6px 6px 0; border-left: none; font-size: 18px; }
+  body.plan-page #header .font-size-switch button.active { background: #f3f4f6; color: #111827; border-color: #f3f4f6; }
+  .plan-toolbar .sep { width: 1px; background: #374151; margin: 0 2px; }
+
+  .plan-main { max-width: 820px; margin: 0 auto; padding: 12px 12px 40px; }
+  .plan-status { font-size: 13px; color: #4b5563; margin: 0 0 8px; min-height: 1em; }
+  .plan-status.error { color: #b91c1c; }
+  .plan-banner {
+    background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px;
+    font-size: 13px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .plan-banner button { padding: 4px 10px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
+
+  /* 文書本体（スマホで読みやすい文字サイズ。表は横スクロール） */
+  .plan-doc {
+    background: #fff; border-radius: 10px; padding: 16px; font-size: 16px; line-height: 1.75;
+    color: #111827; overflow-wrap: anywhere; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .plan-doc > :first-child { margin-top: 0; }
+  body.font-large .plan-doc, body.font-large .plan-editor { font-size: 20px; }
+  .plan-doc h1 { font-size: 1.5em; margin: 0.8em 0 0.5em; padding-bottom: 0.2em; border-bottom: 2px solid #e5e7eb; }
+  .plan-doc h2 { font-size: 1.3em; margin: 1.2em 0 0.5em; padding-bottom: 0.15em; border-bottom: 1px solid #e5e7eb; }
+  .plan-doc h3 { font-size: 1.12em; margin: 1em 0 0.4em; }
+  .plan-doc p, .plan-doc ul, .plan-doc ol, .plan-doc blockquote { margin: 0.6em 0; }
+  .plan-doc ul, .plan-doc ol { padding-left: 1.4em; }
+  .plan-doc blockquote { border-left: 4px solid #d1d5db; padding: 0 0 0 12px; color: #4b5563; }
+  .plan-doc code { background: #f3f4f6; padding: 0.1em 0.3em; border-radius: 4px; font-size: 0.9em; }
+  .plan-doc pre { background: #f3f4f6; padding: 10px; border-radius: 6px; overflow-x: auto; }
+  .plan-doc pre code { background: none; padding: 0; }
+  .plan-doc table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0.8em 0; max-width: 100%; }
+  .plan-doc th, .plan-doc td { border: 1px solid #d1d5db; padding: 6px 10px; overflow-wrap: normal; }
+  /* セルは折り返さない（名前や数値が崩れないように）。ただし最後の列（説明・備考など長い文章が
+     入りやすい列）だけは、幅を取ったうえで折り返す。はみ出す分は表を横にスクロールして見る */
+  .plan-doc th, .plan-doc td { white-space: nowrap; }
+  .plan-doc td:last-child:not([align="right"]):not([align="center"]) { white-space: normal; min-width: 14em; }
+  .plan-doc th { background: #f3f4f6; }
+  .plan-doc img { max-width: 100%; height: auto; border-radius: 6px; }
+  .plan-doc img.loading { min-height: 60px; min-width: 120px; background: #f3f4f6; }
+  .plan-doc a { color: #2563eb; }
+  .plan-doc a.plan-file::before { content: '📎 '; }
+  .plan-doc hr { border: none; border-top: 1px solid #e5e7eb; margin: 1.2em 0; }
+  .plan-meta { font-size: 12px; color: #6b7280; margin-top: 10px; }
+
+  /* 編集 */
+  .plan-editor {
+    width: 100%; box-sizing: border-box; min-height: 70vh; font-size: 16px; line-height: 1.6;
+    padding: 12px; border: 1px solid #d1d5db; border-radius: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical;
+  }
+
+  /* 変更履歴 */
+  .plan-history { list-style: none; margin: 0; padding: 0; }
+  .plan-history > li { background: #fff; border-radius: 10px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .plan-history .head { padding: 10px 12px; cursor: pointer; }
+  .plan-history .head .ver { font-weight: 700; margin-right: 6px; }
+  .plan-history .head .when { font-size: 12px; color: #6b7280; }
+  .plan-history .head .summary { margin-top: 4px; font-size: 14px; white-space: pre-wrap; }
+  .plan-history .body { padding: 0 12px 12px; }
+  .plan-history .body button { padding: 5px 10px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; margin-bottom: 8px; }
+
+  /* 差分 */
+  .plan-diff {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5;
+    border: 1px solid #e5e7eb; border-radius: 6px; overflow-x: auto; background: #fff;
+  }
+  .plan-diff div { white-space: pre-wrap; padding: 0 8px; min-height: 1.5em; overflow-wrap: anywhere; }
+  .plan-diff .add { background: #dcfce7; }
+  .plan-diff .add::before { content: '+ '; color: #15803d; }
+  .plan-diff .del { background: #fee2e2; text-decoration: line-through; text-decoration-color: #fca5a5; }
+  .plan-diff .del::before { content: '− '; color: #b91c1c; }
+  .plan-diff .same::before { content: '  '; }
+  .plan-diff .gap { color: #9ca3af; background: #f9fafb; }
+
+  /* 保存ダイアログ */
+  dialog.plan-dialog { border: none; border-radius: 12px; padding: 16px; width: min(560px, calc(100vw - 24px)); box-sizing: border-box; }
+  dialog.plan-dialog::backdrop { background: rgba(0,0,0,0.4); }
+  dialog.plan-dialog h2 { font-size: 16px; margin: 0 0 8px; }
+  dialog.plan-dialog textarea { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; }
+  dialog.plan-dialog .hint { font-size: 12px; color: #6b7280; margin: 4px 0 8px; }
+  dialog.plan-dialog .plan-diff { max-height: 40vh; overflow-y: auto; }
+  dialog.plan-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  dialog.plan-dialog .actions button { padding: 8px 14px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; font-size: 14px; cursor: pointer; }
+  dialog.plan-dialog .actions button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  dialog.plan-dialog .error { color: #b91c1c; font-size: 13px; margin: 8px 0 0; }
+  dialog.plan-dialog details { margin-top: 8px; font-size: 13px; }
 </style>
 </head>
-<body class="list-page">
+<body class="list-page plan-page">
 <header id="header">
   <div class="header-row">
     <h1>計画参照</h1>
     <div class="header-actions">
+      <!-- 閲覧中 -->
+      <!-- 文字サイズ（どの画面でも表示。選んだサイズは端末に記憶する） -->
+      <span class="font-size-switch" role="group" aria-label="文字サイズ">
+        <button type="button" data-font-size="normal" aria-label="文字サイズ：標準" title="文字サイズ：標準">A</button>
+        <button type="button" data-font-size="large" aria-label="文字サイズ：大" title="文字サイズ：大">A</button>
+      </span>
+      <button type="button" id="edit-button" data-mode="view" hidden>編集</button>
+      <button type="button" id="history-button" data-mode="view">変更履歴</button>
+      <!-- 変更履歴・過去の版の表示中 -->
+      <button type="button" id="back-to-doc-button" data-mode="history" hidden>本文に戻る</button>
+      <!-- 編集中 -->
+      <button type="button" id="cancel-button" data-mode="edit" hidden>キャンセル</button>
+      <button type="button" id="save-button" class="primary" data-mode="edit" hidden>保存</button>
       <a href="/" id="back-link">地図に戻る</a>
     </div>
   </div>
-</header>
-<main class="list-main">
-  <div class="data-table-wrap">
-    <table class="data-table plans-table">
-      <thead>
-        <tr><th>ファイル名</th><th>サイズ</th><th>更新日時</th><th></th></tr>
-      </thead>
-      <tbody id="plans-tbody"></tbody>
-    </table>
-    <p class="plans-empty" id="plans-empty" style="display:none;">計画資料はまだありません。</p>
+  <div class="plan-toolbar" id="edit-toolbar" hidden>
+    <button type="button" data-tab="edit" class="active">編集</button>
+    <button type="button" data-tab="preview">プレビュー</button>
+    <span class="sep"></span>
+    <button type="button" data-insert="heading">見出し</button>
+    <button type="button" data-insert="bold">太字</button>
+    <button type="button" data-insert="list">箇条書き</button>
+    <button type="button" data-insert="table">表</button>
+    <button type="button" data-insert="file">画像・ファイル</button>
+    <input type="file" id="file-input" multiple hidden
+      accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.pdf,.xlsx,.docx,.pptx,.csv,.txt">
   </div>
-  <div class="plans-footer">
-    <button type="button" id="upload-button" style="display:none;">アップロード</button>
-    <input type="file" id="upload-input" accept="application/pdf,.pdf" multiple hidden>
-    <span class="plans-status" id="plans-status"></span>
+</header>
+<main class="plan-main">
+  <p class="plan-status" id="plan-status"></p>
+  <div id="view-pane">
+    <div class="plan-banner" id="old-version-banner" hidden>
+      <span id="old-version-label"></span>
+      <button type="button" id="old-version-back">最新版に戻る</button>
+    </div>
+    <article class="plan-doc" id="plan-doc"></article>
+    <p class="plan-meta" id="plan-meta"></p>
+  </div>
+  <div id="edit-pane" hidden>
+    <textarea class="plan-editor" id="plan-editor" spellcheck="false"
+      placeholder="Markdownで書きます。例: ## 見出し / - 箇条書き / **太字**"></textarea>
+    <article class="plan-doc" id="plan-preview" hidden></article>
+  </div>
+  <div id="history-pane" hidden>
+    <ul class="plan-history" id="plan-history"></ul>
+    <p class="plan-status" id="history-empty" hidden>まだ保存された版はありません。</p>
   </div>
 </main>
-<script src="/plans.js"></script>
+
+<dialog class="plan-dialog" id="save-dialog">
+  <h2>変更内容の要約</h2>
+  <p class="hint">差分から作った案を入れています。必要に応じて直してください（変更履歴に表示されます）。</p>
+  <textarea id="summary-input" rows="4" maxlength="500"></textarea>
+  <details>
+    <summary>差分を見る</summary>
+    <div class="plan-diff" id="save-diff"></div>
+  </details>
+  <p class="error" id="save-error"></p>
+  <div class="actions">
+    <button type="button" id="save-dialog-cancel">戻る</button>
+    <button type="button" id="save-dialog-ok" class="primary">保存する</button>
+  </div>
+</dialog>
+
+<script src="https://unpkg.com/marked@18.4.0/lib/marked.umd.js"
+        integrity="sha384-q0Ed2cIgG59L08dbSZaVh5GSCi24H034ZHkNOQP6BLSNbmwkJR1wgtdzhmCWOcQy" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/dompurify@3.5.0/dist/purify.min.js"
+        integrity="sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc" crossorigin="anonymous"></script>
+<script type="module" src="/plans.js"></script>
 </body>
 </html>

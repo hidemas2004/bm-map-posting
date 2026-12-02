@@ -11,7 +11,17 @@ import { queryTracks, startTrack, stopTrack, submitTrackPoints, type GpsTracksEn
 import { getHistorySummary, type HistorySummaryEnv } from './history_summary';
 import { getAssigneeSummary, type AssigneeSummaryEnv } from './assignee_summary';
 import { buildConfigResponse, type ConfigEnv } from './config';
-import { createPlanLink, deletePlan, listPlans, servePlanFile, uploadPlan, type PlansEnv } from './plans';
+import {
+	createPlanFileLink,
+	getPlan,
+	getPlanFile,
+	getRevision,
+	listRevisions,
+	savePlan,
+	servePlanFile,
+	uploadPlanFile,
+	type PlansEnv,
+} from './plans';
 import { errorResponse } from './errors';
 
 export interface Env
@@ -55,7 +65,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
 		if (url.pathname === '/api/login' && request.method === 'POST') {
 			return handleLogin(request, env);
 		}
-		// 計画資料の参照・ダウンロード（署名付きURLで確認するため、/api/ の認証の外に置く。worker/plans.ts）
+		// 計画文書の添付ファイルの参照（署名付きURLで確認するため、/api/ の認証の外に置く。worker/plans.ts）
 		const planFileMatch = url.pathname.match(/^\/plans\/file\/([^/]+)$/);
 		if (planFileMatch && request.method === 'GET') {
 			return servePlanFile(env, planFileMatch[1], url);
@@ -100,21 +110,38 @@ async function handle(request: Request, env: Env): Promise<Response> {
 				}
 				return getAssigneeSummary(env, url.searchParams.get('term_id'));
 			}
-			if (url.pathname === '/api/plans' && request.method === 'GET') {
-				return listPlans(env);
+			// 計画文書（worker/plans.ts）。閲覧・変更履歴は全員、保存とファイルのアップロードは管理者のみ
+			if (url.pathname === '/api/plan' && request.method === 'GET') {
+				return getPlan(env);
 			}
-			const planLinkMatch = url.pathname.match(/^\/api\/plans\/([^/]+)\/link$/);
-			if (planLinkMatch && request.method === 'POST') {
-				return createPlanLink(env, planLinkMatch[1]);
-			}
-			const planMatch = url.pathname.match(/^\/api\/plans\/([^/]+)$/);
-			if (planMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
+			if (url.pathname === '/api/plan' && request.method === 'PUT') {
 				const admin = await requireAdmin(request, env);
 				if (!admin) {
 					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
 				}
-				if (request.method === 'DELETE') return deletePlan(env, planMatch[1]);
-				return uploadPlan(request, env, planMatch[1], url.searchParams.get('overwrite') === '1', admin);
+				return savePlan(request, env, admin);
+			}
+			if (url.pathname === '/api/plan/revisions' && request.method === 'GET') {
+				return listRevisions(env);
+			}
+			const planRevisionMatch = url.pathname.match(/^\/api\/plan\/revisions\/(\d+)$/);
+			if (planRevisionMatch && request.method === 'GET') {
+				return getRevision(env, planRevisionMatch[1]);
+			}
+			if (url.pathname === '/api/plan/files' && request.method === 'POST') {
+				const admin = await requireAdmin(request, env);
+				if (!admin) {
+					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
+				}
+				return uploadPlanFile(request, env, url, admin);
+			}
+			const planFileLinkMatch = url.pathname.match(/^\/api\/plan\/files\/([^/]+)\/link$/);
+			if (planFileLinkMatch && request.method === 'POST') {
+				return createPlanFileLink(env, planFileLinkMatch[1]);
+			}
+			const planFileGetMatch = url.pathname.match(/^\/api\/plan\/files\/([^/]+)$/);
+			if (planFileGetMatch && request.method === 'GET') {
+				return getPlanFile(env, planFileGetMatch[1]);
 			}
 			if (url.pathname === '/api/terms' && request.method === 'GET') {
 				return listTerms(env);
