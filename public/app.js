@@ -1649,6 +1649,7 @@ document.addEventListener('click', (e) => {
 const newTermButton = document.getElementById('new-term-button');
 if (session.user.role === '管理者') {
 	newTermButton.style.display = 'block';
+	document.getElementById('assignee-summary-link').style.display = 'block';
 	document.getElementById('users-link').style.display = 'block';
 	document.getElementById('polling-stations-link').style.display = 'block';
 	document.getElementById('data-clear-link').style.display = 'block';
