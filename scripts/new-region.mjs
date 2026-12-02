@@ -282,7 +282,7 @@ async function main() {
 		writeFileSync(metaPath, JSON.stringify(meta, null, 2));
 	}
 
-	// --- R2バケット作成（計画資料のPDF置き場。worker/plans.ts） ---
+	// --- R2バケット作成（計画文書の画像・添付ファイル置き場。worker/plans.ts） ---
 	// wrangler.jsonc に書いたバケットが存在しないとデプロイが失敗するため、env追記の前に作る
 	const plansBucketName = `bm-posting-plans-${regionId}`;
 	if (!meta.plansBucketCreated) {
@@ -338,6 +338,7 @@ async function main() {
 		run(NPX, ['wrangler', 'd1', 'execute', d1DatabaseName, '--env', regionId, '--remote', '--yes', '--file=migrations/0012_term_area_manager.sql']);
 		// 0013・0014（取り消した編集ロック機能）は欠番。migrations/0015_term_data_rev.sql 冒頭のコメント参照
 		run(NPX, ['wrangler', 'd1', 'execute', d1DatabaseName, '--env', regionId, '--remote', '--yes', '--file=migrations/0015_term_data_rev.sql']);
+		run(NPX, ['wrangler', 'd1', 'execute', d1DatabaseName, '--env', regionId, '--remote', '--yes', '--file=migrations/0017_plan_document.sql']);
 		// 0016（同じ名前のエリアの番号付け）は藤沢市の既存データ専用。新しい地域は chome_area_id.sql に含まれる
 		// town の更新で同じ結果になるため適用しない（issue#42）
 		run(NPX, ['wrangler', 'd1', 'execute', d1DatabaseName, '--env', regionId, '--remote', '--yes', `--file=${path.relative(REPO_ROOT, areasSqlPath)}`]);
