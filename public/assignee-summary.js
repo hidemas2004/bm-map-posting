@@ -70,6 +70,11 @@ function formatRate(distributed, planned) {
 	return rate === null ? '-' : `${rate.toFixed(1)}%`;
 }
 
+/** 今日のJSTのカレンダー日（YYYY-MM-DD）。toISOString() のままだとUTCなので朝9時前は前日になる */
+function todayJst() {
+	return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /** サーバーが保存するUTCのISO日時を、JSTのカレンダー日（YY-MM-DD）にする */
 function formatJstDate(iso) {
 	if (!iso) return '-';
@@ -98,7 +103,7 @@ function buildRow(row) {
 	return tr;
 }
 
-/** 合計行の生産性 = 実績の合計 ÷ ターム全体の稼働工数（稼働状況の「生産性」と同じ値） */
+/** 合計行の生産性 = 実績の合計 ÷ 期間全体の稼働工数（稼働状況の「生産性」と同じ値） */
 function buildTotalRow(total, stats) {
 	const tr = document.createElement('tr');
 	tr.className = 'total-row';
@@ -113,7 +118,7 @@ function buildTotalRow(total, stats) {
 	return tr;
 }
 
-// ---- ターム全体の稼働状況 ----
+// ---- 期間全体の稼働状況 ----
 
 function fillStats(el, items) {
 	el.innerHTML = '';
@@ -127,7 +132,7 @@ function fillStats(el, items) {
 	}
 }
 
-/** タームの選択欄に続けて、稼働日数・稼働人数・稼働工数・平均稼働・生産性を並べる */
+/** ターム・期間の行の下に、稼働日数・稼働人数・稼働工数・平均稼働・生産性を並べる */
 function renderTermStats(stats, total) {
 	const el = document.getElementById('term-stats');
 	if (!stats) {
@@ -216,23 +221,38 @@ function showMessage(tbody, message) {
 
 let loadSeq = 0;
 
+function showError(message) {
+	currentData = null;
+	renderTermStats(null);
+	showMessage(document.getElementById('summary-tbody'), message);
+}
+
 async function loadSummary() {
 	const termId = document.getElementById('term-select').value;
+	const from = document.getElementById('period-from').value;
+	const to = document.getElementById('period-to').value;
 	const tbody = document.getElementById('summary-tbody');
 	if (!termId) {
 		showMessage(tbody, 'タームがありません');
 		return;
 	}
+	const seq = ++loadSeq; // 入力エラーの表示より前に返ってきた古い結果を捨てるため、先に番号を進める
+	if (!from || !to) {
+		showError('期間の開始日と終了日を入力してください');
+		return;
+	}
+	if (from > to) {
+		showError('期間の開始日が終了日より後になっています');
+		return;
+	}
 
-	const seq = ++loadSeq;
-	const res = await apiFetch(`/api/assignee-summary?term_id=${encodeURIComponent(termId)}`);
+	const params = new URLSearchParams({ term_id: termId, from, to });
+	const res = await apiFetch(`/api/assignee-summary?${params}`);
 	const data = await res.json();
-	if (seq !== loadSeq) return; // タームを続けて切り替えたときは最後の結果だけを表示する
+	if (seq !== loadSeq) return; // タームや期間を続けて切り替えたときは最後の結果だけを表示する
 
 	if (!res.ok) {
-		currentData = null;
-		renderTermStats(null);
-		showMessage(tbody, data.error ?? '取得に失敗しました');
+		showError(data.error ?? '取得に失敗しました');
 		return;
 	}
 	renderTermStats(data.term_stats, data.total);
@@ -246,6 +266,17 @@ async function loadSummary() {
 	renderTable();
 }
 
+/** タームの開始日・終了日（term_id → { start, end }。YYYY-MM-DD、進行中のタームは end が null）。期間の初期値に使う */
+const termPeriods = new Map();
+
+/** 期間を選択中のタームの全期間（開始日〜終了日。進行中のタームは開始日〜今日）にする */
+function resetPeriod() {
+	const termId = document.getElementById('term-select').value;
+	const period = termPeriods.get(termId);
+	document.getElementById('period-from').value = period?.start ?? '';
+	document.getElementById('period-to').value = period?.end ?? todayJst();
+}
+
 async function loadTerms() {
 	const select = document.getElementById('term-select');
 	const res = await apiFetch('/api/terms');
@@ -257,16 +288,33 @@ async function loadTerms() {
 	for (const term of terms) {
 		const option = document.createElement('option');
 		option.value = String(term.term_id);
+		termPeriods.set(option.value, { start: term.start_date, end: term.status === '進行中' ? null : term.end_date });
 		option.textContent = `${term.term_name}${term.status === '進行中' ? '' : '（完了）'}`;
 		select.appendChild(option);
 	}
 	// 初期値は進行中のターム。無ければ一番新しいターム（/api/terms は新しい順）
 	const inProgress = terms.find((t) => t.status === '進行中');
 	if (inProgress) select.value = String(inProgress.term_id);
+	resetPeriod();
 	return true;
 }
 
-document.getElementById('term-select').addEventListener('change', loadSummary);
+document.getElementById('term-select').addEventListener('change', () => {
+	resetPeriod();
+	loadSummary();
+});
+for (const id of ['period-from', 'period-to']) {
+	const input = document.getElementById(id);
+	input.addEventListener('change', loadSummary);
+	// 狭い画面ではカレンダーアイコンを隠している（style.css）ので、欄を押したら日付の選択画面を開く
+	input.addEventListener('click', () => {
+		try {
+			input.showPicker?.();
+		} catch {
+			// 対応していないブラウザ・開けない状況では何もしない（キーボードで入力できる）
+		}
+	});
+}
 
 async function init() {
 	if (await loadTerms()) loadSummary();

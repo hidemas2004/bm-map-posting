@@ -66,7 +66,10 @@ export async function createNewTerm(
 		}
 	}
 
-	const today = new Date().toISOString().slice(0, 10);
+	// 開始日・終了日は日本時間の日付で記録する（toISOString() のままだとUTCなので、日本時間の朝9時前に
+	// 新タームを始めると前日の日付になり、担当者一覧の期間の初期値からその日の記録が外れていた）。
+	// これ以前に記録したタームの日付はUTCのまま
+	const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 	// 現タームの完了・新タームの作成・全区画の term_data 作成を1つのトランザクション（batch）で行う。
 	// 別々に実行すると、途中で失敗（書き込み上限超過等）した場合に「現タームは完了になったが

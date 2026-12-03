@@ -8,7 +8,6 @@ import { deleteTerm, type ResetEnv } from './reset';
 import { importPollingStations, listPollingStations, type PollingStationsEnv } from './polling_stations';
 import { createComment, deleteComment, listComments, updateComment, type CommentsEnv } from './comments';
 import { queryTracks, startTrack, stopTrack, submitTrackPoints, type GpsTracksEnv } from './gps_tracks';
-import { getHistorySummary, type HistorySummaryEnv } from './history_summary';
 import { getAssigneeSummary, type AssigneeSummaryEnv } from './assignee_summary';
 import { buildConfigResponse, type ConfigEnv } from './config';
 import {
@@ -35,7 +34,6 @@ export interface Env
 		PollingStationsEnv,
 		CommentsEnv,
 		GpsTracksEnv,
-		HistorySummaryEnv,
 		AssigneeSummaryEnv,
 		PlansEnv,
 		ConfigEnv {
@@ -100,15 +98,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			if (url.pathname === '/api/activity-log/export' && request.method === 'GET') {
 				return exportActivityLogCsv(env, url.searchParams.get('term_id'));
 			}
-			if (url.pathname === '/api/history-summary' && request.method === 'GET') {
-				return getHistorySummary(env, url);
-			}
 			if (url.pathname === '/api/assignee-summary' && request.method === 'GET') {
 				const admin = await requireAdmin(request, env);
 				if (!admin) {
 					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
 				}
-				return getAssigneeSummary(env, url.searchParams.get('term_id'));
+				return getAssigneeSummary(env, url);
 			}
 			// 計画文書（worker/plans.ts）。閲覧・変更履歴は全員、保存とファイルのアップロードは管理者のみ
 			if (url.pathname === '/api/plan' && request.method === 'GET') {

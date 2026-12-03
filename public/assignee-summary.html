@@ -18,9 +18,12 @@
 <main class="list-main">
   <div class="fit-block">
   <div class="summary-toolbar">
-    <label class="term-label">ターム:
-      <select id="term-select"></select>
-    </label>
+    <div class="summary-toolbar-row">
+      <select id="term-select" aria-label="ターム"></select>
+      <input type="date" id="period-from" aria-label="期間の開始日">
+      <span class="period-sep">〜</span>
+      <input type="date" id="period-to" aria-label="期間の終了日">
+    </div>
     <div id="term-stats" class="term-stats"></div>
   </div>
   <div class="data-table-wrap">
