@@ -8,6 +8,15 @@ import { deleteTerm, type ResetEnv } from './reset';
 import { importPollingStations, listPollingStations, type PollingStationsEnv } from './polling_stations';
 import { createComment, deleteComment, listComments, updateComment, type CommentsEnv } from './comments';
 import { queryTracks, startTrack, stopTrack, submitTrackPoints, type GpsTracksEnv } from './gps_tracks';
+import {
+	createWarehouse,
+	deleteWarehouse,
+	listTransactions,
+	listWarehouses,
+	recordTransaction,
+	updateWarehouse,
+	type FlyersEnv,
+} from './flyers';
 import { getAssigneeSummary, type AssigneeSummaryEnv } from './assignee_summary';
 import { buildConfigResponse, type ConfigEnv } from './config';
 import {
@@ -35,6 +44,7 @@ export interface Env
 		CommentsEnv,
 		GpsTracksEnv,
 		AssigneeSummaryEnv,
+		FlyersEnv,
 		PlansEnv,
 		ConfigEnv {
 	ASSETS: { fetch(request: Request): Promise<Response> };
@@ -211,6 +221,27 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			}
 			if (commentIdMatch && request.method === 'DELETE') {
 				return deleteComment(env, commentIdMatch[1]);
+			}
+			// ビラ管理（worker/flyers.ts）。一覧・入出庫の記録・履歴は全員、倉庫の追加・修正・削除は管理者のみ
+			const warehouseMatch = url.pathname.match(/^\/api\/flyer-warehouses\/(\d+)$/);
+			const warehouseTxMatch = url.pathname.match(/^\/api\/flyer-warehouses\/(\d+)\/transactions$/);
+			if (url.pathname === '/api/flyer-warehouses' && request.method === 'GET') {
+				return listWarehouses(env);
+			}
+			if (warehouseTxMatch && request.method === 'GET') {
+				return listTransactions(env, warehouseTxMatch[1]);
+			}
+			if (warehouseTxMatch && request.method === 'POST') {
+				return recordTransaction(request, env, user, warehouseTxMatch[1]);
+			}
+			if ((url.pathname === '/api/flyer-warehouses' && request.method === 'POST') || (warehouseMatch && ['PUT', 'DELETE'].includes(request.method))) {
+				const admin = await requireAdmin(request, env);
+				if (!admin) {
+					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
+				}
+				if (!warehouseMatch) return createWarehouse(request, env, admin);
+				if (request.method === 'PUT') return updateWarehouse(request, env, admin, warehouseMatch[1]);
+				return deleteWarehouse(env, admin, warehouseMatch[1]);
 			}
 			if (url.pathname === '/api/record' && request.method === 'POST') {
 				return recordDistribution(request, env, user);

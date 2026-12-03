@@ -383,3 +383,48 @@ body.list-page #header a#back-link {
 .comment-color-option input:checked + .comment-color-swatch { border-color: #111827; border-width: 3px; }
 
 .popup-content.comment-view .comment-body { white-space: pre-wrap; margin: 6px 0; }
+
+/* ---- ビラ管理（flyers.html）・倉庫管理（warehouses.html） ---- */
+/* ツールバーのボタン風リンク（ビラ管理の「倉庫管理」。管理者のみ表示） */
+.list-toolbar .toolbar-link {
+  padding: 8px 14px; border-radius: 6px; background: #2563eb; color: #fff;
+  font-size: 14px; text-decoration: none;
+}
+/* 行の操作ボタン（[更新][履歴照会]・[修正][削除]） */
+.data-table td.row-actions button + button { margin-left: 6px; }
+.button-danger, .button-secondary, .button-primary, .button-danger-outline {
+  padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+/* [更新]は目立つよう赤く塗る */
+.button-danger { background: #dc2626; color: #fff; border: 1px solid #dc2626; font-weight: 600; }
+.button-secondary { background: #e5e7eb; color: #111827; border: 1px solid #d1d5db; }
+.button-primary { background: #2563eb; color: #fff; border: 1px solid #2563eb; }
+.button-danger-outline { background: #fff; color: #dc2626; border: 1px solid #dc2626; }
+.button-danger:disabled, .button-primary:disabled { opacity: 0.5; cursor: default; }
+.modal-panel .actions button.button-primary { background: #2563eb; color: #fff; }
+.modal-panel .actions button.button-secondary { background: #e5e7eb; color: #111827; }
+/* 倉庫管理の住所リンク（長いURLは省略表示） */
+.data-table td.url-cell { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
+/* 更新ダイアログの[入庫][出庫]（どちらか一方を選ぶトグル。選んだ方を色付きにする） */
+.toggle-group { display: flex; gap: 8px; margin-bottom: 12px; }
+.toggle-button {
+  flex: 1 1 0; padding: 10px 0; border-radius: 6px; font-size: 15px; cursor: pointer;
+  background: #fff; color: #374151; border: 2px solid #d1d5db;
+}
+.toggle-button[data-kind="in"][aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+.toggle-button[data-kind="out"][aria-pressed="true"] { background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 600; }
+.modal-field input[type=number] { display: block; width: 100%; padding: 6px; font-size: 16px; margin-top: 4px; }
+/* 履歴のダイアログ。表は見出し行と先頭列（日付）を固定して縦横にスクロールする */
+.modal-panel.modal-panel-wide { width: min(640px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+.history-table-wrap { flex: 1 1 auto; min-height: 0; max-height: none; box-shadow: none; border: 1px solid #e5e7eb; }
+.data-table td.kind-in { color: #2563eb; }
+.data-table td.kind-out { color: #dc2626; }
+.data-table td.memo { white-space: normal; min-width: 16em; max-width: 24em; }
+/* スマホでビラ管理・倉庫管理の一覧（右端のボタンまで）が画面幅に収まるよう、セルとボタンの余白を詰める */
+@media (max-width: 480px) {
+  .flyers-page .list-main .data-table th, .flyers-page .list-main .data-table td { padding: 8px 6px; }
+  .flyers-page .list-main .data-table th.first-col, .flyers-page .list-main .data-table td.first-col { padding-left: 10px; }
+  .flyers-page .data-table td.row-actions button { padding: 6px 8px; }
+  .flyers-page .data-table td.row-actions button + button { margin-left: 4px; }
+  .flyers-page .data-table td.url-cell { max-width: 7em; }
+}
