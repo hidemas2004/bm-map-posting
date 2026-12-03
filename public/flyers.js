@@ -49,12 +49,12 @@ function formatNumber(n) {
 	return n.toLocaleString('ja-JP');
 }
 
-/** サーバーが保存するUTCのISO日時を、日本時間の日付（YYYY-MM-DD）と時刻（HH:MM）にする */
+/** サーバーが保存するUTCのISO日時を、日本時間の日付（YY-MM-DD。横幅を節約するため年は下2桁）と時刻（HH:MM）にする */
 function toJstParts(iso) {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return { date: '-', time: '-' };
 	const s = new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString();
-	return { date: s.slice(0, 10), time: s.slice(11, 16) };
+	return { date: s.slice(2, 10), time: s.slice(11, 16) };
 }
 
 function addCell(row, text, className) {
