@@ -391,7 +391,11 @@ body.list-page #header a#back-link {
   font-size: 14px; text-decoration: none;
 }
 /* 行の操作ボタン（[更新][履歴照会]・[修正][削除]） */
-.data-table td.row-actions button + button { margin-left: 6px; }
+.data-table td.row-actions > * + * { margin-left: 6px; }
+.data-table td.row-actions a { display: inline-block; text-decoration: none; }
+.data-table td.row-actions a[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+/* 在庫の列の幅。見出しの中の見えない「9,999,999枚」で幅だけ取る（在庫の桁数で表の幅が変わらないように） */
+.data-table .width-ruler { display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 400; }
 .button-danger, .button-secondary, .button-primary, .button-danger-outline {
   padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
@@ -414,6 +418,8 @@ body.list-page #header a#back-link {
 .toggle-button[data-kind="in"][aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
 .toggle-button[data-kind="out"][aria-pressed="true"] { background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 600; }
 .modal-field input[type=number] { display: block; width: 100%; padding: 6px; font-size: 16px; margin-top: 4px; }
+/* スマホ（iPhone）は16px未満の入力欄に触れると画面を拡大し、元に戻らないので、ビラ管理・倉庫管理の入力欄は16pxにする */
+.flyers-page .modal-field input { font-size: 16px; }
 /* 履歴のダイアログ。表は見出し行と先頭列（日付）を固定して縦横にスクロールする */
 .modal-panel.modal-panel-wide { width: min(640px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
 .history-table-wrap { flex: 1 1 auto; min-height: 0; max-height: none; box-shadow: none; border: 1px solid #e5e7eb; }
@@ -422,9 +428,16 @@ body.list-page #header a#back-link {
 .data-table td.memo { white-space: normal; min-width: 16em; max-width: 24em; }
 /* スマホでビラ管理・倉庫管理の一覧（右端のボタンまで）が画面幅に収まるよう、セルとボタンの余白を詰める */
 @media (max-width: 480px) {
-  .flyers-page .list-main .data-table th, .flyers-page .list-main .data-table td { padding: 8px 6px; }
-  .flyers-page .list-main .data-table th.first-col, .flyers-page .list-main .data-table td.first-col { padding-left: 10px; }
-  .flyers-page .data-table td.row-actions button { padding: 6px 8px; }
-  .flyers-page .data-table td.row-actions button + button { margin-left: 4px; }
+  /* 表を画面幅いっぱいに広げ、余った幅は倉庫名の列に回す（倉庫名が長ければ折り返す） */
+  .flyers-page .list-main { padding: 12px 8px; }
+  .flyers-page .list-main .fit-block { width: 100%; }
+  .flyers-page .list-main .data-table { width: 100%; }
+  .flyers-page .list-main .data-table td.first-col { white-space: normal; word-break: break-all; }
+  .flyers-page .list-main .data-table th, .flyers-page .list-main .data-table td { padding: 8px 5px; }
+  .flyers-page .list-main .data-table th.first-col, .flyers-page .list-main .data-table td.first-col { padding-left: 8px; }
+  .flyers-page .list-main .data-table th.stock, .flyers-page .list-main .data-table td.stock { width: 1px; }
+  .flyers-page .list-main .data-table td.row-actions { width: 1px; }
+  .flyers-page .data-table td.row-actions > * { padding: 6px 7px; }
+  .flyers-page .data-table td.row-actions > * + * { margin-left: 3px; }
   .flyers-page .data-table td.url-cell { max-width: 7em; }
 }

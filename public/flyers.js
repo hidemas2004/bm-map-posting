@@ -87,19 +87,7 @@ function buildWarehouseRow(w) {
 	const tr = document.createElement('tr');
 	addCell(tr, w.name, 'first-col');
 
-	const mapCell = addCell(tr, '');
-	if (w.map_url) {
-		const a = document.createElement('a');
-		a.href = w.map_url;
-		a.target = '_blank';
-		a.rel = 'noopener noreferrer';
-		a.textContent = '地図';
-		mapCell.appendChild(a);
-	} else {
-		mapCell.textContent = '-';
-	}
-
-	addCell(tr, `${formatNumber(w.stock)}枚`, 'num');
+	addCell(tr, `${formatNumber(w.stock)}枚`, 'num stock');
 
 	const actions = addCell(tr, '', 'row-actions');
 	const update = document.createElement('button');
@@ -112,7 +100,19 @@ function buildWarehouseRow(w) {
 	history.className = 'button-secondary';
 	history.textContent = '履歴照会';
 	history.addEventListener('click', () => openHistoryModal(w));
-	actions.append(update, history);
+	// [場所]: 登録された Google マップのリンクを新しいタブで開く。リンクが未登録なら押せない
+	const place = document.createElement('a');
+	place.className = 'button-secondary';
+	place.textContent = '場所';
+	if (w.map_url) {
+		place.href = w.map_url;
+		place.target = '_blank';
+		place.rel = 'noopener noreferrer';
+	} else {
+		place.setAttribute('aria-disabled', 'true');
+		place.title = '場所が登録されていません';
+	}
+	actions.append(update, place, history);
 	return tr;
 }
 
@@ -121,11 +121,11 @@ async function loadWarehouses() {
 	const res = await apiFetch('/api/flyer-warehouses');
 	const data = await res.json();
 	if (!res.ok) {
-		showMessage(tbody, 4, data.error ?? '倉庫の取得に失敗しました');
+		showMessage(tbody, 3, data.error ?? '倉庫の取得に失敗しました');
 		return;
 	}
 	if (data.length === 0) {
-		showMessage(tbody, 4, session.user.role === '管理者' ? '倉庫がありません。「倉庫管理」から追加してください' : '倉庫がありません');
+		showMessage(tbody, 3, session.user.role === '管理者' ? '倉庫がありません。「倉庫管理」から追加してください' : '倉庫がありません');
 		return;
 	}
 	tbody.innerHTML = '';
