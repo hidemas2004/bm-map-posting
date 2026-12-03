@@ -396,6 +396,7 @@ body.list-page #header a#back-link {
 /* 押せないボタン（場所が未登録の[場所]など）はグレーにする */
 .button-secondary:disabled { background: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; cursor: not-allowed; }
 /* 在庫の列の幅。見出しの中の見えない「9,999,999枚」で幅だけ取る（在庫の桁数で表の幅が変わらないように） */
+.data-table th.stock { text-align: left; } /* 見出し「在庫」は左詰め（数字は右詰めのまま） */
 .data-table .width-ruler { display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 400; }
 .button-danger, .button-secondary, .button-primary, .button-danger-outline {
   padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; white-space: nowrap;
