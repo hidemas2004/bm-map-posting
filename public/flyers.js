@@ -100,18 +100,22 @@ function buildWarehouseRow(w) {
 	history.className = 'button-secondary';
 	history.textContent = '履歴照会';
 	history.addEventListener('click', () => openHistoryModal(w));
-	// [場所]: 登録された Google マップのリンクを新しいタブで開く。リンクが未登録なら押せない
-	const place = document.createElement('a');
-	place.className = 'button-secondary';
-	place.textContent = '場所';
+	// [場所]: 登録された Google マップのリンクを新しいタブで開く。リンクが未登録ならグレーの押せないボタンにする
+	let place;
 	if (w.map_url) {
+		place = document.createElement('a');
+		place.className = 'button-secondary';
 		place.href = w.map_url;
 		place.target = '_blank';
 		place.rel = 'noopener noreferrer';
 	} else {
-		place.setAttribute('aria-disabled', 'true');
+		place = document.createElement('button');
+		place.type = 'button';
+		place.className = 'button-secondary';
+		place.disabled = true;
 		place.title = '場所が登録されていません';
 	}
+	place.textContent = '場所';
 	actions.append(update, place, history);
 	return tr;
 }

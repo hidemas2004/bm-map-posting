@@ -393,7 +393,8 @@ body.list-page #header a#back-link {
 /* 行の操作ボタン（[更新][履歴照会]・[修正][削除]） */
 .data-table td.row-actions > * + * { margin-left: 6px; }
 .data-table td.row-actions a { display: inline-block; text-decoration: none; }
-.data-table td.row-actions a[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+/* 押せないボタン（場所が未登録の[場所]など）はグレーにする */
+.button-secondary:disabled { background: #f3f4f6; color: #9ca3af; border-color: #e5e7eb; cursor: not-allowed; }
 /* 在庫の列の幅。見出しの中の見えない「9,999,999枚」で幅だけ取る（在庫の桁数で表の幅が変わらないように） */
 .data-table .width-ruler { display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 400; }
 .button-danger, .button-secondary, .button-primary, .button-danger-outline {
