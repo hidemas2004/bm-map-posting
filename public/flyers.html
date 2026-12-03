@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポスティング管理 ビラ管理</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="list-page flyers-page">
+<header id="header">
+  <div class="header-row">
+    <h1>ビラ管理</h1>
+    <div class="header-actions">
+      <a href="/" id="back-link">地図に戻る</a>
+    </div>
+  </div>
+</header>
+<main class="list-main">
+  <div class="list-toolbar" id="flyers-toolbar" style="display:none;">
+    <a href="/warehouses.html" id="warehouses-link" class="toolbar-link">倉庫管理</a>
+  </div>
+  <div class="fit-block">
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="first-col">倉庫名称</th>
+          <!-- 在庫の列は「9,999,999枚」が入る幅に固定する（見えない文字で幅だけ取る） -->
+          <th class="num stock">在庫<span class="width-ruler" aria-hidden="true">9,999,999枚</span></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="warehouse-tbody"></tbody>
+    </table>
+  </div>
+  </div>
+</main>
+
+<div id="tx-modal" class="modal-overlay">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="tx-title">
+    <div class="title" id="tx-title"></div>
+    <div class="toggle-group" role="group" aria-label="入出庫区分">
+      <button type="button" class="toggle-button" data-kind="in" aria-pressed="false">入庫</button>
+      <button type="button" class="toggle-button" data-kind="out" aria-pressed="false">出庫</button>
+    </div>
+    <label class="modal-field">枚数
+      <input type="number" id="tx-quantity" min="1" step="1" inputmode="numeric">
+    </label>
+    <label class="modal-field">メモ（任意）
+      <input type="text" id="tx-memo" maxlength="200">
+    </label>
+    <p class="error" id="tx-error"></p>
+    <div class="actions">
+      <button type="button" id="tx-cancel" class="button-secondary">キャンセル</button>
+      <button type="button" id="tx-submit" class="button-primary">更新</button>
+    </div>
+  </div>
+</div>
+
+<div id="history-modal" class="modal-overlay">
+  <div class="modal-panel modal-panel-wide" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <div class="title" id="history-title"></div>
+    <div class="data-table-wrap history-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="first-col">日付</th>
+            <th>時刻</th>
+            <th>更新者</th>
+            <th>区分</th>
+            <th class="num">枚数</th>
+            <th>メモ</th>
+          </tr>
+        </thead>
+        <tbody id="history-tbody"></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button type="button" id="history-close" class="button-secondary">閉じる</button>
+    </div>
+  </div>
+</div>
+<script src="/flyers.js"></script>
+</body>
+</html>
