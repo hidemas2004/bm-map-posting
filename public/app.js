@@ -891,6 +891,13 @@ function buildPopupContent(row, layer) {
 				if (!confirmOverHouseholds(localTotal, row.num_households)) return;
 				allowOver = true;
 			}
+			// 区画担当が自分でない場合は、自分に変更するかを確認する（担当者一覧の実績は記録者ではなく区画担当に付くため）
+			let takeOver = false;
+			if (row.assignee_id !== session.user.user_id) {
+				const choice = await askTakeOverAssignee(row.assignee_name);
+				if (choice === 'cancel') return;
+				takeOver = choice === 'take-over';
+			}
 			const send = (allow) =>
 				apiFetch('/api/record', {
 					method: 'POST',
@@ -901,6 +908,7 @@ function buildPopupContent(row, layer) {
 						delta,
 						expected_rev: row.rev ?? 0,
 						allow_over_households: allow,
+						take_over_assignee: takeOver,
 					}),
 				});
 			let res = await send(allowOver);
@@ -1130,6 +1138,25 @@ function confirmOverHouseholds(newTotal, numHouseholds) {
 			`世帯数（${numHouseholds.toLocaleString('ja-JP')} 世帯）を超えます。\n` +
 			'世帯数を超えていますが、更新してよいですか？',
 	);
+}
+
+/**
+ * 他の人が担当の区画に記録するときの確認。選択に応じて 'take-over'（変更して記録）・
+ * 'keep'（変更せずに記録）・'cancel' を返す。3択なので confirm() ではなくモーダルで出す。
+ */
+function askTakeOverAssignee(assigneeName) {
+	const modal = document.getElementById('take-over-modal');
+	document.getElementById('take-over-message').textContent =
+		`この区画の担当者は${assigneeName}です。区画担当者をあなたに変更しますか？`;
+	modal.classList.add('show');
+	return new Promise((resolve) => {
+		for (const button of modal.querySelectorAll('button[data-choice]')) {
+			button.onclick = () => {
+				modal.classList.remove('show');
+				resolve(button.dataset.choice);
+			};
+		}
+	});
 }
 
 // ---- ターム管理 ----
