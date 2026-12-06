@@ -67,6 +67,8 @@ type RecordBody = {
 	expected_rev?: number;
 	/** 累計が世帯数を超えることを利用者が確認済みなら true（画面の確認ダイアログでOKを押した場合） */
 	allow_over_households?: boolean;
+	/** 記録と同時に区画担当を記録者本人に変更するなら true（画面の確認で「変更して記録」を選んだ場合） */
+	take_over_assignee?: boolean;
 };
 
 /**
@@ -74,6 +76,8 @@ type RecordBody = {
  * 受け付ける。確認なしで超える場合は 409 ではなく 400 に over_households: true を付けて返し、画面が
  * 確認ダイアログを出して送り直せるようにする（画面の手元の累計が古く、画面側で超過に気付けなかった場合）。
  * 超えた場合の配布率は100%を超える値のまま保存・表示する。
+ * take_over_assignee: true なら、区画担当も記録者本人に変更する。実績と同じ UPDATE 文で行うので、
+ * 担当だけ・実績だけが変わることはない。区画担当が未設定の区画は、この指定があっても記録の対象外のまま。
  */
 export async function recordDistribution(request: Request, env: RecordsEnv, user: SessionUser): Promise<Response> {
 	const body = await request.json<RecordBody>().catch(() => ({}) as RecordBody);
@@ -138,6 +142,16 @@ export async function recordDistribution(request: Request, env: RecordsEnv, user
 		);
 	}
 
+	let newAssignee: { user_id: string; name: string } | null = null;
+	if (body.take_over_assignee === true && row.assignee_id !== user.user_id) {
+		newAssignee = await env.DB.prepare('SELECT user_id, name FROM users WHERE user_id = ? AND active = 1')
+			.bind(user.user_id)
+			.first<{ user_id: string; name: string }>();
+		if (!newAssignee) {
+			return Response.json({ error: '指定された担当者が見つかりません' }, { status: 400 });
+		}
+	}
+
 	const now = new Date().toISOString();
 	const rate = Math.round((newTotal / row.num_households) * 100 * 10) / 10;
 
@@ -150,9 +164,20 @@ export async function recordDistribution(request: Request, env: RecordsEnv, user
 	const [updateResult] = await env.DB.batch([
 		env.DB.prepare(
 			`UPDATE term_data SET distributed_total = ?, distribution_rate = ?, last_updated_at = ?,
+				assignee_id = COALESCE(?, assignee_id), assignee_name = COALESCE(?, assignee_name),
 				rev = ${NEXT_REV}, updated_by_name = ?
 			 WHERE id = ? AND rev = ? AND assignee_id IS NOT NULL`,
-		).bind(newTotal, rate, now, termId, user.name, row.id, expectedRev),
+		).bind(
+			newTotal,
+			rate,
+			now,
+			newAssignee?.user_id ?? null,
+			newAssignee?.name ?? null,
+			termId,
+			user.name,
+			row.id,
+			expectedRev,
+		),
 		env.DB.prepare(
 			`INSERT INTO activity_log (term_id, area_id, updated_at, user_id, user_name, delta)
 			 SELECT ?, ?, ?, ?, ?, ?
