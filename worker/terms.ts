@@ -9,13 +9,18 @@ export async function listTerms(env: TermsEnv): Promise<Response> {
 	return Response.json(results);
 }
 
+/**
+ * 指定タームの全区画行を返す。区画数ぶん（藤沢で約5,500行）×2行を読むので、D1の読み取り行数の
+ * 大半を占めていた。画面は結果を端末に保存し（public/app.js の「区画データの端末キャッシュ」）、
+ * 次からは getTermDataChanges の差分だけを取得するので、これを呼ぶのは初回・キャッシュ失効時だけ。
+ * 並び順は画面で使わないので ORDER BY は付けない（付けると並べ替えでさらに区画数ぶん読む）。
+ */
 export async function getTermData(env: TermsEnv, termId: string): Promise<Response> {
 	const { results } = await env.DB.prepare(
 		`SELECT ${TERM_DATA_COLUMNS}
 		FROM term_data
 		JOIN areas ON areas.area_id = term_data.area_id
-		WHERE term_data.term_id = ?
-		ORDER BY areas.area_id`,
+		WHERE term_data.term_id = ?`,
 	)
 		.bind(termId)
 		.all();
@@ -27,9 +32,11 @@ export async function getTermData(env: TermsEnv, termId: string): Promise<Respon
  * 画面は受け取った最大の rev を覚えておき、区画を開くとき・画面に戻ったときに呼ぶ。
  * 返すのは変更履歴ではなく各区画の現在の状態なので、同じ区画が何度更新されていても1行になる。
  * あわせて現在の進行中ターム（無ければ null）を返し、他の人が新タームを開始した場合に画面が気付けるようにする。
+ * max_rev はそのタームの現在の最大の変更番号（索引 idx_term_data_term_rev で1行読むだけ）。画面が持つ番号より
+ * 小さい場合（DBをバックアップから戻した等）は端末のキャッシュが当てにならないので、画面は全件を取り直す。
  */
 export async function getTermDataChanges(env: TermsEnv, termId: string, since: number): Promise<Response> {
-	const [changes, active] = await env.DB.batch([
+	const [changes, active, max] = await env.DB.batch([
 		env.DB.prepare(
 			`SELECT ${TERM_DATA_COLUMNS}
 			 FROM term_data
@@ -37,8 +44,10 @@ export async function getTermDataChanges(env: TermsEnv, termId: string, since: n
 			 WHERE term_data.term_id = ? AND term_data.rev > ?`,
 		).bind(termId, since),
 		env.DB.prepare("SELECT term_id, term_name FROM terms WHERE status = '進行中'"),
+		env.DB.prepare('SELECT COALESCE(MAX(rev), 0) AS max_rev FROM term_data WHERE term_id = ?').bind(termId),
 	]);
-	return Response.json({ rows: changes.results, active_term: active.results[0] ?? null });
+	const maxRev = (max.results[0] as { max_rev?: number } | undefined)?.max_rev ?? 0;
+	return Response.json({ rows: changes.results, active_term: active.results[0] ?? null, max_rev: maxRev });
 }
 
 /**
