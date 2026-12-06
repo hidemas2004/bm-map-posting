@@ -137,6 +137,9 @@ interface ImportArea {
  * セッション認証は経由せず `X-Import-Token` ヘッダを `AREAS_IMPORT_TOKEN` と照合する。
  * 進行中タームがある場合、新規追加された area の term_data 行をゼロクリア状態で補完する
  * （`createNewTerm` と同じ考え方。既存 area_id の term_data は変更しない）。
+ * あわせて進行中タームの全区画行の変更番号(rev)を上げる。画面は区画データを端末に保存して変更番号の
+ * 差分だけを取得する（public/app.js の「区画データの端末キャッシュ」）ため、番号を上げないと追加された区画や
+ * 書き換わった町名・世帯数が画面に届かない（完了タームは、デプロイ時と保存から24時間後のキャッシュ失効で反映される）。
  */
 export async function importAreas(request: Request, env: AreasEnv): Promise<Response> {
 	const token = request.headers.get('X-Import-Token') ?? '';
@@ -183,13 +186,18 @@ export async function importAreas(request: Request, env: AreasEnv): Promise<Resp
 		term_id: number;
 	}>();
 	if (activeTerm) {
-		await env.DB.prepare(
-			`INSERT INTO term_data (term_id, area_id, assignee_id, assignee_name, distributed_total, distribution_rate, last_updated_at)
-			 SELECT ?, area_id, NULL, '', 0, 0, NULL FROM areas
-			 WHERE area_id NOT IN (SELECT area_id FROM term_data WHERE term_id = ?)`,
-		)
-			.bind(activeTerm.term_id, activeTerm.term_id)
-			.run();
+		await env.DB.batch([
+			env.DB.prepare(
+				`INSERT INTO term_data (term_id, area_id, assignee_id, assignee_name, distributed_total, distribution_rate, last_updated_at)
+				 SELECT ?, area_id, NULL, '', 0, 0, NULL FROM areas
+				 WHERE area_id NOT IN (SELECT area_id FROM term_data WHERE term_id = ?)`,
+			).bind(activeTerm.term_id, activeTerm.term_id),
+			env.DB.prepare(
+				`UPDATE term_data SET rev = (SELECT COALESCE(MAX(rev), 0) + 1 FROM term_data WHERE term_id = ?),
+					updated_by_name = '地域マスタ投入'
+				 WHERE term_id = ?`,
+			).bind(activeTerm.term_id, activeTerm.term_id),
+		]);
 	}
 
 	return Response.json({ imported: areas.length });

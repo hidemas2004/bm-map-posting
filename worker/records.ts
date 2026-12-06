@@ -27,10 +27,13 @@ async function selectRow(env: RecordsEnv, termId: number, areaId: string): Promi
 		.first();
 }
 
+// CROSS JOIN は SQLite で結合順を固定する書き方。areas を先に chome_area_id の索引で絞ってから term_data を
+// (term_id, area_id) の索引で引く。普通の JOIN だとタームの全区画を読んでから絞る計画になり、1回で
+// 区画数×2行（藤沢で約1.1万行）を読んでいた。
 async function selectChomeAreaRows(env: RecordsEnv, termId: number, chomeAreaId: string): Promise<unknown[]> {
 	const { results } = await env.DB.prepare(
 		`SELECT ${TERM_DATA_COLUMNS}
-		 FROM term_data JOIN areas ON areas.area_id = term_data.area_id
+		 FROM areas CROSS JOIN term_data ON areas.area_id = term_data.area_id
 		 WHERE term_data.term_id = ? AND areas.chome_area_id = ?`,
 	)
 		.bind(termId, chomeAreaId)
@@ -57,10 +60,23 @@ function expectedRevOf(value: unknown): number | null {
 	return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
+type RecordBody = {
+	term_id?: number;
+	area_id?: string;
+	delta?: number;
+	expected_rev?: number;
+	/** 累計が世帯数を超えることを利用者が確認済みなら true（画面の確認ダイアログでOKを押した場合） */
+	allow_over_households?: boolean;
+};
+
+/**
+ * 配布実績を記録する。累計が世帯数を超える記録は、利用者が確認した（allow_over_households: true）場合だけ
+ * 受け付ける。確認なしで超える場合は 409 ではなく 400 に over_households: true を付けて返し、画面が
+ * 確認ダイアログを出して送り直せるようにする（画面の手元の累計が古く、画面側で超過に気付けなかった場合）。
+ * 超えた場合の配布率は100%を超える値のまま保存・表示する。
+ */
 export async function recordDistribution(request: Request, env: RecordsEnv, user: SessionUser): Promise<Response> {
-	const body = await request
-		.json<{ term_id?: number; area_id?: string; delta?: number; expected_rev?: number }>()
-		.catch(() => ({}) as { term_id?: number; area_id?: string; delta?: number; expected_rev?: number });
+	const body = await request.json<RecordBody>().catch(() => ({}) as RecordBody);
 	const termId = Number(body.term_id);
 	const areaId = String(body.area_id ?? '');
 	const delta = Number(body.delta);
@@ -110,8 +126,16 @@ export async function recordDistribution(request: Request, env: RecordsEnv, user
 	if (newTotal < 0) {
 		return Response.json({ error: '配布枚数がマイナスになります' }, { status: 400 });
 	}
-	if (newTotal > row.num_households) {
-		return Response.json({ error: '累計が世帯数を超えています' }, { status: 400 });
+	if (newTotal > row.num_households && body.allow_over_households !== true) {
+		return Response.json(
+			{
+				error: '累計が世帯数を超えます',
+				over_households: true,
+				new_total: newTotal,
+				num_households: row.num_households,
+			},
+			{ status: 400 },
+		);
 	}
 
 	const now = new Date().toISOString();

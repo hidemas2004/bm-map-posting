@@ -30,6 +30,7 @@ const state = {
 	viewOnly: false,
 	termDataByAreaId: new Map(),
 	maxRev: 0, // 受け取った区画データの最大の変更番号（画面同期用。syncChanges 参照）
+	termDataLoadedAt: 0, // 区画データを全件取得した時刻（ms）。端末キャッシュの有効期限の起点（「区画データの端末キャッシュ」参照）
 	activeUsers: [],
 	watchId: null,
 	gpsMarker: null,
@@ -718,6 +719,7 @@ function applyRows(rows) {
 	for (const r of rows) state.termDataByAreaId.set(r.area_id, r);
 	redrawStyles();
 	updateHeaderStats();
+	scheduleSaveTermCache();
 }
 
 /**
@@ -732,6 +734,12 @@ async function syncChanges() {
 	if (!res.ok) return;
 	const data = await res.json();
 	if (termId !== state.currentTermId) return;
+	// サーバーの最大の変更番号が手元より小さい＝DBが巻き戻った（バックアップから戻した等）。
+	// 手元（端末キャッシュ）の内容は当てにならないので全件を取り直す。
+	if (typeof data.max_rev === 'number' && data.max_rev < state.maxRev) {
+		await loadTermDataFull(termId);
+		return;
+	}
 	applyRows(data.rows);
 	for (const r of data.rows ?? []) state.maxRev = Math.max(state.maxRev, r.rev ?? 0);
 
@@ -875,12 +883,33 @@ function buildPopupContent(row, layer) {
 				return;
 			}
 			errorEl.textContent = '';
-			const res = await apiFetch('/api/record', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ term_id: state.currentTermId, area_id: row.area_id, delta, expected_rev: row.rev ?? 0 }),
-			});
-			const data = await res.json();
+			// 累計が世帯数を超える場合は確認してから記録する（超えた分の配布率は100%を超えて表示される）。
+			// 手元の累計が古くて画面で気付けなかった場合は、サーバーが over_households を返すので、そこで確認して送り直す。
+			let allowOver = false;
+			const localTotal = row.distributed_total + delta;
+			if (localTotal > row.num_households) {
+				if (!confirmOverHouseholds(localTotal, row.num_households)) return;
+				allowOver = true;
+			}
+			const send = (allow) =>
+				apiFetch('/api/record', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						term_id: state.currentTermId,
+						area_id: row.area_id,
+						delta,
+						expected_rev: row.rev ?? 0,
+						allow_over_households: allow,
+					}),
+				});
+			let res = await send(allowOver);
+			let data = await res.json();
+			if (res.status === 400 && data.over_households) {
+				if (!confirmOverHouseholds(data.new_total, data.num_households)) return;
+				res = await send(true);
+				data = await res.json();
+			}
 			if (res.status === 409 && data.conflict) {
 				showConflict(layer, row, data);
 				return;
@@ -892,6 +921,7 @@ function buildPopupContent(row, layer) {
 			state.termDataByAreaId.set(row.area_id, data);
 			redrawStyles();
 			updateHeaderStats();
+			scheduleSaveTermCache();
 			layer.setPopupContent(buildPopupContent(data, layer));
 			layer.getPopup().update();
 		});
@@ -1086,11 +1116,20 @@ function buildAssigneeEditContent(row, layer) {
 		state.termDataByAreaId.set(row.area_id, data);
 		redrawStyles();
 		updateHeaderStats();
+		scheduleSaveTermCache();
 		layer.setPopupContent(buildPopupContent(data, layer));
 		layer.getPopup().update();
 	});
 
 	return container;
+}
+
+function confirmOverHouseholds(newTotal, numHouseholds) {
+	return confirm(
+		`記録すると区画の累計配布が ${newTotal.toLocaleString('ja-JP')} 枚になり、` +
+			`世帯数（${numHouseholds.toLocaleString('ja-JP')} 世帯）を超えます。\n` +
+			'世帯数を超えていますが、更新してよいですか？',
+	);
 }
 
 // ---- ターム管理 ----
@@ -1122,12 +1161,123 @@ async function selectTerm(termId) {
 	state.viewOnly = !term || term.status !== '進行中';
 	document.getElementById('view-only-badge').classList.toggle('show', state.viewOnly);
 
+	// 端末に保存した区画データがあれば、それを表示してから差分だけを取得する（全件取得はD1の読み取り行数が多い）
+	const cached = await readTermCache(termId);
+	if (termId !== state.currentTermId) return;
+	if (cached) {
+		state.termDataByAreaId = new Map(cached.rows.map((r) => [r.area_id, r]));
+		state.maxRev = cached.max_rev;
+		state.termDataLoadedAt = cached.loaded_at;
+		redrawStyles();
+		updateHeaderStats();
+		// 通信に失敗しても保存した内容のまま続ける（保存時の変更番号の確認で、古い内容での上書きは防がれる）
+		await syncChanges().catch(() => {});
+		return;
+	}
+	await loadTermDataFull(termId);
+}
+
+/** 指定タームの区画データを全件取得して表示し、端末に保存する。 */
+async function loadTermDataFull(termId) {
 	const res = await apiFetch(`/api/term-data?term_id=${termId}`);
 	const rows = await res.json();
+	if (termId !== state.currentTermId || !Array.isArray(rows)) return;
 	state.termDataByAreaId = new Map(rows.map((r) => [r.area_id, r]));
 	state.maxRev = rows.reduce((m, r) => Math.max(m, r.rev ?? 0), 0);
+	state.termDataLoadedAt = Date.now();
 	redrawStyles();
 	updateHeaderStats();
+	scheduleSaveTermCache();
+}
+
+// ---- 区画データの端末キャッシュ ----
+// 地図を開くたびに全区画（藤沢で約5,500件）を取得すると、D1の無料枠（1日500万行の読み取り）の大半を
+// 使ってしまう。そこで取得した区画データと最大の変更番号(rev)を端末（IndexedDB）に保存し、次に開いたときは
+// それを表示してから GET /api/term-data/changes で差分だけを取得する。
+// 次の場合は保存した内容を使わずに全件を取り直す:
+//   - 保存した版（DEPLOYED_VERSION_ID）と今の版が違う（デプロイのたびに取り直す。DBの手作業での変更は
+//     デプロイと組で行うので、これで反映される）
+//   - 全件取得から TERM_CACHE_MAX_AGE_MS 以上たった（変更番号に表れない変更への保険）
+//   - サーバーの最大の変更番号が手元より小さい（syncChanges 参照）
+// 保存するのは表示中の1ターム分だけ。IndexedDB が使えない環境（一部のプライベートブラウズ等）では毎回全件を取得する。
+
+const TERM_CACHE_DB_NAME = 'bm_posting_cache';
+const TERM_CACHE_STORE = 'term_data';
+const TERM_CACHE_KEY = 'current';
+const TERM_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const TERM_CACHE_SAVE_DELAY_MS = 2000;
+
+let termCacheDbPromise = null;
+function openTermCacheDb() {
+	if (!termCacheDbPromise) {
+		termCacheDbPromise = new Promise((resolve) => {
+			try {
+				const req = indexedDB.open(TERM_CACHE_DB_NAME, 1);
+				req.onupgradeneeded = () => req.result.createObjectStore(TERM_CACHE_STORE);
+				req.onsuccess = () => resolve(req.result);
+				req.onerror = () => resolve(null);
+				req.onblocked = () => resolve(null);
+			} catch {
+				resolve(null);
+			}
+		});
+	}
+	return termCacheDbPromise;
+}
+
+async function readTermCache(termId) {
+	try {
+		const db = await openTermCacheDb();
+		if (!db) return null;
+		const entry = await new Promise((resolve) => {
+			const req = db.transaction(TERM_CACHE_STORE, 'readonly').objectStore(TERM_CACHE_STORE).get(TERM_CACHE_KEY);
+			req.onsuccess = () => resolve(req.result ?? null);
+			req.onerror = () => resolve(null);
+		});
+		if (
+			!entry ||
+			entry.term_id !== termId ||
+			entry.version_id !== DEPLOYED_VERSION_ID ||
+			!Array.isArray(entry.rows) ||
+			typeof entry.max_rev !== 'number' ||
+			!(Date.now() - entry.loaded_at < TERM_CACHE_MAX_AGE_MS)
+		) {
+			return null;
+		}
+		return entry;
+	} catch {
+		return null;
+	}
+}
+
+let termCacheSaveTimer = null;
+/** 区画データを変えたら呼ぶ。続けて変わることが多いので、少し待ってからまとめて保存する。 */
+function scheduleSaveTermCache() {
+	clearTimeout(termCacheSaveTimer);
+	termCacheSaveTimer = setTimeout(saveTermCacheNow, TERM_CACHE_SAVE_DELAY_MS);
+}
+
+async function saveTermCacheNow() {
+	clearTimeout(termCacheSaveTimer);
+	termCacheSaveTimer = null;
+	const termId = state.currentTermId;
+	if (!termId || !state.termDataLoadedAt) return;
+	try {
+		const db = await openTermCacheDb();
+		if (!db) return;
+		db.transaction(TERM_CACHE_STORE, 'readwrite').objectStore(TERM_CACHE_STORE).put(
+			{
+				term_id: termId,
+				version_id: DEPLOYED_VERSION_ID,
+				loaded_at: state.termDataLoadedAt,
+				max_rev: state.maxRev,
+				rows: [...state.termDataByAreaId.values()],
+			},
+			TERM_CACHE_KEY,
+		);
+	} catch {
+		// 保存できなくても次回全件を取得するだけなので無視する
+	}
 }
 
 document.getElementById('term-select').addEventListener('change', (e) => {
@@ -1345,6 +1495,10 @@ trackRecordButton.addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
 	if (document.visibilityState === 'hidden' && state.trackId !== null) {
 		stopTracking();
+	}
+	// 画面を離れるとき（他のアプリへ切り替え・タブを閉じる）は、保存待ちの区画データをすぐ保存する
+	if (document.visibilityState === 'hidden' && termCacheSaveTimer !== null) {
+		saveTermCacheNow();
 	}
 	// 画面に戻ったとき（他のアプリから切り替えた・スリープから復帰した）は、他の人の更新を反映する。
 	// ポップアップを開いている間は、入力中の内容を消さないよう同期しない（開き直したときに反映される）。
