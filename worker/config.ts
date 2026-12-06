@@ -44,6 +44,9 @@ const BOUNDARY_GEOJSON_PATH = ${JSON.stringify(boundaryPath)};
 
 // この地域へデプロイした日時（ISO 8601。取得できない場合はnull）。メニューの「バージョン情報」に表示する
 const DEPLOYED_AT = ${JSON.stringify(env.CF_VERSION_METADATA?.timestamp || null)};
+
+// デプロイした版のID（取得できない場合はnull）。区画データの端末キャッシュは、版が変わったら捨てて取り直す
+const DEPLOYED_VERSION_ID = ${JSON.stringify(env.CF_VERSION_METADATA?.id || null)};
 ${chomeBoundaryBlock}
 // 区画の境界線（グレー塗りの区画・境界線のみ表示の区画などで共通に使う）
 const UNASSIGNED_BOUNDARY_COLOR = '#2563eb';
