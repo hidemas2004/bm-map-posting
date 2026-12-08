@@ -1,19 +1,13 @@
-const SESSION_KEY = 'bm_posting_session';
 const MAP_VIEW_FILTER = '__map_view__'; // 担当者フィルタの特殊値。選択時は全区画を境界線のみ（塗りつぶしなし）で表示する。
 
-const sessionRaw = sessionStorage.getItem(SESSION_KEY);
-if (!sessionRaw) {
-	location.href = '/login.html';
-	throw new Error('not authenticated');
-}
-const session = JSON.parse(sessionRaw);
+const session = requireSession();
 // ヘッダにログイン中のユーザー名を表示する（フィルタの右）
 document.getElementById('current-user-name').textContent = session.user?.name ?? '';
 
-// ヘッダのチェックボックス（投票所・コメントフィルタ）・現在地ボタンの表示状態は、
+// ヘッダの担当者フィルタ・チェックボックス（投票所・コメントフィルタ）・現在地ボタンの表示状態は、
 // バーガーメニュー内リンク（履歴一覧等）へ遷移して戻ってきた際もページがリロードされ
-// JSの状態が失われるため、sessionStorageに保存して復元する。
-const UI_STATE_KEY = 'bm_posting_ui_state';
+// JSの状態が失われるため、sessionStorageに保存して復元する（キーは session.js の UI_STATE_KEY）。
+// 保存済みの状態がないとき（地図を新しく開いたとき）は「設定」メニューの初期状態にする。
 function loadSavedUiState() {
 	try {
 		const raw = sessionStorage.getItem(UI_STATE_KEY);
@@ -23,6 +17,12 @@ function loadSavedUiState() {
 	}
 }
 const savedUiState = loadSavedUiState();
+const settings = loadSettings();
+const assignedFillColor = ASSIGNED_FILL_COLORS.find((c) => c.value === settings.fillColor).color;
+const initialAssigneeFilter = { all: '', map: MAP_VIEW_FILTER, self: session.user.user_id }[settings.initialFilter];
+// 読み込み中に地図を動かしても正しい状態が保存されるよう、ピンの読み込みを待たずに設定する
+document.getElementById('polling-station-toggle').checked =
+	savedUiState?.pollingStationVisible ?? settings.pollingStationVisible;
 
 const state = {
 	terms: [],
@@ -34,11 +34,14 @@ const state = {
 	activeUsers: [],
 	watchId: null,
 	gpsMarker: null,
-	assigneeFilter: '', // ''=全体表示、それ以外はuser_id
+	assigneeFilter: savedUiState?.assigneeFilter ?? initialAssigneeFilter, // ''=全体表示、MAP_VIEW_FILTER=地図表示、それ以外はuser_id
 	pollingStations: [], // 検索用（loadPollingStationsで取得した生データ）
 	comments: new Map(), // comment_id -> comment（issue#24。全ターム共通データなのでterm切替の影響を受けない）
-	// 表示中のカテゴリ集合（空＝表示しない）。デフォルトは全カテゴリ表示、保存済み状態があればそれを復元する。
-	commentFilterCategories: new Set(savedUiState?.commentFilterCategories ?? COMMENT_CATEGORIES.map((c) => c.value)),
+	// 表示中のカテゴリ集合（空＝表示しない）。保存済み状態があればそれを復元し、なければ「設定」の初期状態にする。
+	commentFilterCategories: new Set(
+		savedUiState?.commentFilterCategories ??
+			COMMENT_CATEGORIES.map((c) => c.value).filter((v) => !settings.hiddenCommentCategories.includes(v)),
+	),
 	trackId: null, // 記録中のtrack_id（nullなら未記録）
 	trackWatchId: null,
 	trackBuffer: [], // サーバー未送信の座標点
@@ -61,23 +64,24 @@ function jsonErrorResponse(message, status) {
 }
 
 async function apiFetch(path, options = {}) {
+	const token = currentToken(session);
 	let res;
 	try {
 		res = await fetch(path, {
 			...options,
 			headers: {
 				...(options.headers || {}),
-				Authorization: `Bearer ${session.token}`,
+				Authorization: `Bearer ${token}`,
 			},
 		});
 	} catch {
 		return jsonErrorResponse('通信に失敗しました。電波の良い場所でもう一度お試しください。', 503);
 	}
 	if (res.status === 401) {
-		sessionStorage.removeItem(SESSION_KEY);
-		location.href = '/login.html';
+		handleUnauthorized(token);
 		throw new Error('unauthorized');
 	}
+	saveRenewedToken(session, res);
 	if (!res.ok && !(res.headers.get('Content-Type') ?? '').includes('application/json')) {
 		return jsonErrorResponse(`サーバーでエラーが発生したため、処理できませんでした（HTTP ${res.status}）`, res.status);
 	}
@@ -199,7 +203,7 @@ function styleForArea(areaId) {
 		};
 	}
 
-	// 区画担当あり・実績0は塗りなし（境界線のみ）。実績が1枚でも入れば青で塗る。
+	// 区画担当あり・実績0は塗りなし（境界線のみ）。実績が1枚でも入れば「設定」で選んだ色（初期設定は青）で塗る。
 	if (row.distributed_total === 0) {
 		return {
 			color: ASSIGNED_BOUNDARY_COLOR,
@@ -215,7 +219,7 @@ function styleForArea(areaId) {
 	return {
 		color: ASSIGNED_BOUNDARY_COLOR,
 		weight: weightForZoom(ASSIGNED_BOUNDARY_WEIGHT),
-		fillColor: ASSIGNED_FILL_COLOR,
+		fillColor: assignedFillColor,
 		fillOpacity: opacity,
 	};
 }
@@ -281,6 +285,8 @@ function populateAssigneeFilterSelect() {
 		select.appendChild(option);
 	}
 
+	// 復元した担当者がログイン不可になっていて選択肢にないときは、全体表示にする
+	if (![...select.options].some((o) => o.value === state.assigneeFilter)) state.assigneeFilter = '';
 	select.value = state.assigneeFilter;
 }
 
@@ -288,6 +294,7 @@ document.getElementById('assignee-filter').addEventListener('change', (e) => {
 	state.assigneeFilter = e.target.value;
 	redrawStyles();
 	updateHeaderStats();
+	saveUiState();
 });
 
 // 区画数が数千件規模の地域があり、デフォルトのSVGレンダラーだと区画ごとに個別のDOM要素
@@ -324,7 +331,7 @@ async function loadChomeBoundary() {
 
 /**
  * 投票所ピン（issue#13）。しずく型・紺色のdivIconマーカーをlayerGroupにまとめておき、
- * ヘッダの「投票所」チェックボックスON時のみmap.addTo()する（初期状態は非表示）。
+ * ヘッダの「投票所」チェックボックスON時のみmap.addTo()する。
  */
 async function loadPollingStations() {
 	const res = await apiFetch('/api/polling-stations');
@@ -361,6 +368,7 @@ function saveUiState() {
 	sessionStorage.setItem(
 		UI_STATE_KEY,
 		JSON.stringify({
+			assigneeFilter: state.assigneeFilter,
 			pollingStationVisible: document.getElementById('polling-station-toggle').checked,
 			commentFilterCategories: Array.from(state.commentFilterCategories),
 			gpsActive: state.watchId !== null,
@@ -375,10 +383,10 @@ function saveUiState() {
 }
 
 document.getElementById('polling-station-toggle').addEventListener('change', (e) => {
-	if (e.target.checked) {
-		pollingStationLayer.addTo(map);
-	} else {
-		map.removeLayer(pollingStationLayer);
+	// ピンの読み込み前なら、読み込み後に init() がチェックの状態どおりに表示する
+	if (pollingStationLayer) {
+		if (e.target.checked) pollingStationLayer.addTo(map);
+		else map.removeLayer(pollingStationLayer);
 	}
 	saveUiState();
 });
@@ -1555,7 +1563,8 @@ fetch('/versions.json', { cache: 'no-cache' })
 	.catch(() => {});
 
 document.getElementById('logout-button').addEventListener('click', () => {
-	sessionStorage.removeItem(SESSION_KEY);
+	localStorage.removeItem(SESSION_KEY);
+	sessionStorage.removeItem(UI_STATE_KEY); // 次にログインする人へ表示状態を引き継がない
 	location.href = '/login.html';
 });
 
@@ -2071,10 +2080,7 @@ async function init() {
 		await loadChomeBoundary();
 	}
 	await loadPollingStations();
-	// デフォルトは表示。保存済み状態（バーガーメニュー内リンクへ遷移して戻った場合等）があればそれを復元する。
-	const pollingStationToggle = document.getElementById('polling-station-toggle');
-	pollingStationToggle.checked = savedUiState ? savedUiState.pollingStationVisible : true;
-	if (pollingStationToggle.checked) pollingStationLayer.addTo(map);
+	if (document.getElementById('polling-station-toggle').checked) pollingStationLayer.addTo(map);
 
 	await loadComments();
 	await loadTerms();

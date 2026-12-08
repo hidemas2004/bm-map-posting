@@ -1,11 +1,6 @@
 // バージョン情報ページ。履歴は public/versions.json（先頭が最新。mainへのマージごとに1件追記する。CLAUDE.md参照）。
 // 反映日時（DEPLOYED_AT）は /config.js が出す、この地域へデプロイした日時（worker/config.ts）。
-const SESSION_KEY = 'bm_posting_session';
-
-if (!sessionStorage.getItem(SESSION_KEY)) {
-	location.href = '/login.html';
-	throw new Error('not authenticated');
-}
+requireSession();
 
 function formatDateTime(iso) {
 	const d = iso ? new Date(iso) : null;
