@@ -1,4 +1,6 @@
-const SESSION_KEY = 'bm_posting_session';
+// ログイン中ならそのまま地図へ（期限切れのセッションは、地図側の401で削除されてここへ戻る）
+if (readStoredSession()) location.replace('/');
+
 // 前回ログインしたユーザーID（次回ログイン画面で自動選択する。秘密情報ではないのでlocalStorageに置く）。
 // 合言葉はアプリでは保存せず、ブラウザのパスワード保存機能に任せる（#username と #passphrase の組で保存される）
 const LAST_USER_KEY = 'bm_posting_last_user_id';
@@ -93,7 +95,9 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
 			button.disabled = false;
 			return;
 		}
-		sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
+		localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+		// 別の人がログインしたら、前の人の地図の表示状態は引き継がない
+		if (readLastUserId() !== userId) sessionStorage.removeItem(UI_STATE_KEY);
 		saveLastUserId(userId);
 		location.href = '/';
 	} catch {

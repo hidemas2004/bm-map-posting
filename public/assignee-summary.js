@@ -1,11 +1,4 @@
-const SESSION_KEY = 'bm_posting_session';
-
-const sessionRaw = sessionStorage.getItem(SESSION_KEY);
-if (!sessionRaw) {
-	location.href = '/login.html';
-	throw new Error('not authenticated');
-}
-const session = JSON.parse(sessionRaw);
+const session = requireSession();
 if (session.user.role !== '管理者') {
 	location.href = '/';
 	throw new Error('forbidden');
@@ -21,23 +14,24 @@ function jsonErrorResponse(message, status) {
 }
 
 async function apiFetch(path, options = {}) {
+	const token = currentToken(session);
 	let res;
 	try {
 		res = await fetch(path, {
 			...options,
 			headers: {
 				...(options.headers || {}),
-				Authorization: `Bearer ${session.token}`,
+				Authorization: `Bearer ${token}`,
 			},
 		});
 	} catch {
 		return jsonErrorResponse('通信に失敗しました。電波の良い場所でもう一度お試しください。', 503);
 	}
 	if (res.status === 401) {
-		sessionStorage.removeItem(SESSION_KEY);
-		location.href = '/login.html';
+		handleUnauthorized(token);
 		throw new Error('unauthorized');
 	}
+	saveRenewedToken(session, res);
 	if (!res.ok && !(res.headers.get('Content-Type') ?? '').includes('application/json')) {
 		return jsonErrorResponse(`サーバーでエラーが発生したため、処理できませんでした（HTTP ${res.status}）`, res.status);
 	}
@@ -93,9 +87,9 @@ function addCell(row, text, className) {
 function buildRow(row) {
 	const tr = document.createElement('tr');
 	addCell(tr, row.user_name, 'first-col');
-	addCell(tr, formatNumber(row.area_count), 'num');
 	addCell(tr, formatNumber(row.planned_total), 'num');
 	addCell(tr, formatNumber(row.distributed_total), 'num');
+	addCell(tr, formatNumber(row.person_days), 'num');
 	addCell(tr, formatProductivity(row.distributed_total, row.person_days), 'num');
 	addCell(tr, formatRate(row.distributed_total, row.planned_total), 'num');
 	addCell(tr, formatJstDate(row.first_activity_at), 'date');
@@ -103,14 +97,17 @@ function buildRow(row) {
 	return tr;
 }
 
-/** 合計行の生産性 = 実績の合計 ÷ 期間全体の稼働工数（稼働状況の「生産性」と同じ値） */
+/**
+ * 合計行の稼働日数 = 全員の稼働日数の合計（稼働状況の「稼働工数」と同じ値。「稼働日数」ではない）、
+ * 生産性 = 実績の合計 ÷ その値（稼働状況の「生産性」と同じ値）。各行と同じく 稼働日数 × 生産性 = 実績 になる
+ */
 function buildTotalRow(total, stats) {
 	const tr = document.createElement('tr');
 	tr.className = 'total-row';
 	addCell(tr, '全体合計', 'first-col');
-	addCell(tr, formatNumber(total.area_count), 'num');
 	addCell(tr, formatNumber(total.planned_total), 'num');
 	addCell(tr, formatNumber(total.distributed_total), 'num');
+	addCell(tr, formatNumber(stats.person_days), 'num');
 	addCell(tr, formatProductivity(total.distributed_total, stats.person_days), 'num');
 	addCell(tr, formatRate(total.distributed_total, total.planned_total), 'num');
 	addCell(tr, formatJstDate(total.first_activity_at), 'date');

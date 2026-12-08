@@ -7,6 +7,13 @@ import { COMMENT_CATEGORIES, COMMENT_OTHER_PIN_COLORS } from './comments';
  * （旧 scripts/lib/config-template.mjs は public/config.js との内容ドリフトが生じていたため廃止）。
  */
 
+const ASSIGNED_FILL_COLORS = [
+	{ value: 'blue', label: '青', color: '#2563eb' },
+	{ value: 'red', label: '赤', color: '#dc2626' },
+	{ value: 'yellow', label: '黄色', color: '#eab308' },
+	{ value: 'green', label: '緑', color: '#16a34a' },
+];
+
 export interface ConfigEnv {
 	REGION_ID: string;
 	REGION_DISPLAY_NAME: string;
@@ -52,12 +59,13 @@ ${chomeBoundaryBlock}
 const UNASSIGNED_BOUNDARY_COLOR = '#2563eb';
 const UNASSIGNED_BOUNDARY_WEIGHT = 0.525;
 
-// 区画担当ありの区画。配布実績0は塗りつぶしなし（境界線のみ）、実績が1以上で青系グラデーションの塗り
+// 区画担当ありの区画。配布実績0は塗りつぶしなし（境界線のみ）、実績が1以上で配布率に応じた濃さの塗り。
+// 塗りの色は「設定」メニューで端末ごとに選ぶ（先頭が初期設定。public/settings-store.js）
 // 配布率がRATE_FOR_MIN_OPACITY%以下は常にMIN_FILL_OPACITYの濃さで横ばい、
 // そこからRATE_FOR_MAX_OPACITY%まで線形にMAX_FILL_OPACITYまで濃くなる。
 // opacity = MIN_FILL_OPACITY + (MAX_FILL_OPACITY - MIN_FILL_OPACITY)
 //           * clamp((distribution_rate - RATE_FOR_MIN_OPACITY) / (RATE_FOR_MAX_OPACITY - RATE_FOR_MIN_OPACITY), 0, 1)
-const ASSIGNED_FILL_COLOR = '#2563eb';
+const ASSIGNED_FILL_COLORS = ${JSON.stringify(ASSIGNED_FILL_COLORS)};
 const ASSIGNED_BOUNDARY_COLOR = '#2563eb';
 const ASSIGNED_BOUNDARY_WEIGHT = 0.525;
 const MIN_FILL_OPACITY = 0.25; // 配布率0〜RATE_FOR_MIN_OPACITY%の間の濃度（横ばい）

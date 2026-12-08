@@ -8,17 +8,11 @@
 //   - リンク: タップ時に5分間だけ有効な署名付きURLをもらって新しいタブで開く
 import { diffLines, suggestSummary } from './plan-diff.js';
 
-const SESSION_KEY = 'bm_posting_session';
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'xlsx', 'docx', 'pptx', 'csv', 'txt'];
 const FILE_PATH_PREFIX = '/plans/file/';
 
-const sessionRaw = sessionStorage.getItem(SESSION_KEY);
-if (!sessionRaw) {
-	location.href = '/login.html';
-	throw new Error('not authenticated');
-}
-const session = JSON.parse(sessionRaw);
+const session = requireSession();
 const isAdmin = session.user.role === '管理者';
 
 function jsonErrorResponse(message, status) {
@@ -29,23 +23,24 @@ function jsonErrorResponse(message, status) {
 }
 
 async function apiFetch(path, options = {}) {
+	const token = currentToken(session);
 	let res;
 	try {
 		res = await fetch(path, {
 			...options,
 			headers: {
 				...(options.headers || {}),
-				Authorization: `Bearer ${session.token}`,
+				Authorization: `Bearer ${token}`,
 			},
 		});
 	} catch {
 		return jsonErrorResponse('通信に失敗しました。電波の良い場所でもう一度お試しください。', 503);
 	}
 	if (res.status === 401) {
-		sessionStorage.removeItem(SESSION_KEY);
-		location.href = '/login.html';
+		handleUnauthorized(token);
 		throw new Error('unauthorized');
 	}
+	saveRenewedToken(session, res);
 	if (!res.ok && !(res.headers.get('Content-Type') ?? '').includes('application/json')) {
 		return jsonErrorResponse(`サーバーでエラーが発生したため、処理できませんでした（HTTP ${res.status}）`, res.status);
 	}

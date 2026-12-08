@@ -1,11 +1,4 @@
-const SESSION_KEY = 'bm_posting_session';
-
-const sessionRaw = sessionStorage.getItem(SESSION_KEY);
-if (!sessionRaw) {
-	location.href = '/login.html';
-	throw new Error('not authenticated');
-}
-const session = JSON.parse(sessionRaw);
+const session = requireSession();
 // 倉庫の追加・修正・削除は管理者だけ（サーバー側でも確認する）
 if (session.user.role !== '管理者') {
 	location.href = '/flyers.html';
@@ -22,23 +15,24 @@ function jsonErrorResponse(message, status) {
 }
 
 async function apiFetch(path, options = {}) {
+	const token = currentToken(session);
 	let res;
 	try {
 		res = await fetch(path, {
 			...options,
 			headers: {
 				...(options.headers || {}),
-				Authorization: `Bearer ${session.token}`,
+				Authorization: `Bearer ${token}`,
 			},
 		});
 	} catch {
 		return jsonErrorResponse('通信に失敗しました。電波の良い場所でもう一度お試しください。', 503);
 	}
 	if (res.status === 401) {
-		sessionStorage.removeItem(SESSION_KEY);
-		location.href = '/login.html';
+		handleUnauthorized(token);
 		throw new Error('unauthorized');
 	}
+	saveRenewedToken(session, res);
 	if (!res.ok && !(res.headers.get('Content-Type') ?? '').includes('application/json')) {
 		return jsonErrorResponse(`サーバーでエラーが発生したため、処理できませんでした（HTTP ${res.status}）`, res.status);
 	}

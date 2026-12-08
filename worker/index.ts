@@ -1,4 +1,4 @@
-import { handleLogin, requireAdmin, requireAuth, type AuthEnv } from './auth';
+import { handleLogin, renewSession, requireAdmin, requireAuth, type AuthEnv } from './auth';
 import { exportUsersCsv, importUsers, listActiveUsers, listUsers, type UsersEnv } from './users';
 import { exportAreasCsv, importAreas, listAreas, listAreasWithCurrentTerm, type AreasEnv } from './areas';
 import { createNewTerm, getTermData, getTermDataChanges, listTerms, type TermsEnv } from './terms';
@@ -54,7 +54,15 @@ export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		// 捕捉されなかった例外（D1の上限超過など）も、画面に表示できるJSONのエラーで返す（worker/errors.ts）
 		try {
-			return await handle(request, env);
+			// 利用のたびにログインの有効期限を延ばす（worker/auth.ts）。新しいトークンは画面側が保存する（public/session.js）
+			const isApi = new URL(request.url).pathname.startsWith('/api/');
+			const renewed = isApi ? await renewSession(request, env) : null;
+			if (renewed === 'revoked') {
+				return Response.json({ error: '認証が必要です' }, { status: 401 });
+			}
+			const response = await handle(request, env);
+			if (renewed) response.headers.set('X-Session-Token', renewed);
+			return response;
 		} catch (e) {
 			return errorResponse(e);
 		}

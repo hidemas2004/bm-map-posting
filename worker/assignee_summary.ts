@@ -1,10 +1,10 @@
 /**
  * 管理者メニュー「担当者一覧」。指定タームの指定期間における、ログイン可能な各ユーザーの
- * 担当区画数・予定枚数・実績枚数と、稼働開始日・最新稼働日（期間内の配布履歴の
+ * 予定枚数・実績枚数・稼働日数と、稼働開始日・最新稼働日（期間内の配布履歴の
  * 最初と最後の記録日時）を集計する読み取り専用の集計。
  *
  * 期間（from〜to）は日本時間のカレンダー日で指定する（省略時はターム全体）。期間の影響を受けるのは
- * 配布履歴（activity_log）から求める値だけで、担当区画・予定は期間に関係なく現在の担当の値:
+ * 配布履歴（activity_log）から求める値だけで、予定は期間に関係なく現在の担当の値:
  *   予定枚数 = その人が区画担当の区画の世帯数の合計（地図ヘッダで担当者フィルタを掛けたときと同じ）
  *   実績枚数 = 期間内に、その人が区画担当の区画で記録された枚数（delta）の合計（誰が記録したかは問わない）。
  *              ターム全体なら term_data.distributed_total の合計（地図ヘッダの実績）と一致する
@@ -13,7 +13,7 @@
  * 「生産性 = 実績 ÷ 工数」が表の値のまま成り立つ（実績も担当区画の記録のため）。
  * 日付は日本時間のカレンダー日。
  *   稼働開始日・最新稼働日 = 期間内に担当区画に記録があった最初・最後の日時
- *   person_days（工数）    = 期間内に担当区画に記録があった日の数（生産性 = 実績 ÷ 工数 は画面で計算）
+ *   person_days（工数）    = 期間内に担当区画に記録があった日の数。画面の「稼働日数」列（生産性 = 実績 ÷ 工数 は画面で計算）
  *
  * 期間全体の稼働状況（term_stats）も同じく、ログイン可能なユーザーが担当する区画の期間内の履歴から求める:
  *   work_days   稼働日数 = 記録があった日の数
@@ -33,7 +33,6 @@ interface ActiveUserRow {
 
 interface AssignedRow {
 	assignee_id: string;
-	area_count: number;
 	planned_total: number;
 }
 
@@ -55,7 +54,6 @@ interface ActivityRow {
 export interface AssigneeSummaryRow {
 	user_id: string;
 	user_name: string;
-	area_count: number;
 	planned_total: number;
 	/** 期間内に担当区画で記録された枚数の合計 */
 	distributed_total: number;
@@ -100,7 +98,6 @@ export async function getAssigneeSummary(env: AssigneeSummaryEnv, url: URL): Pro
 		env.DB.prepare('SELECT user_id, name FROM users WHERE active = 1').all<ActiveUserRow>(),
 		env.DB.prepare(
 			`SELECT term_data.assignee_id AS assignee_id,
-				COUNT(*) AS area_count,
 				SUM(areas.num_households) AS planned_total
 			 FROM term_data
 			 JOIN areas ON areas.area_id = term_data.area_id
@@ -150,7 +147,6 @@ export async function getAssigneeSummary(env: AssigneeSummaryEnv, url: URL): Pro
 			return {
 				user_id: u.user_id,
 				user_name: u.name,
-				area_count: a?.area_count ?? 0,
 				planned_total: a?.planned_total ?? 0,
 				distributed_total: act?.distributed_total ?? 0,
 				first_activity_at: act?.first_at ?? null,
@@ -164,7 +160,6 @@ export async function getAssigneeSummary(env: AssigneeSummaryEnv, url: URL): Pro
 	// （ISO 8601のUTC文字列なので文字列比較で前後を判定できる）
 	const total = rows.reduce(
 		(acc, r) => ({
-			area_count: acc.area_count + r.area_count,
 			planned_total: acc.planned_total + r.planned_total,
 			distributed_total: acc.distributed_total + r.distributed_total,
 			first_activity_at:
@@ -177,7 +172,6 @@ export async function getAssigneeSummary(env: AssigneeSummaryEnv, url: URL): Pro
 					: acc.last_activity_at,
 		}),
 		{
-			area_count: 0,
 			planned_total: 0,
 			distributed_total: 0,
 			first_activity_at: null as string | null,
