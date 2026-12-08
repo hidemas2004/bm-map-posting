@@ -29,6 +29,8 @@
       "vars": {
         "REGION_ID": "14213-yamato",
         "REGION_DISPLAY_NAME": "大和市",
+        // ホーム画面に追加したときの名前（省略時は地域名から「大和」のように作る。worker/shortcut.ts）
+        "SHORTCUT_NAME": "検証",
         "MAP_CENTER_LAT": 35.4717,
         "MAP_CENTER_LNG": 139.4549,
         "MAP_ZOOM": 13,
