@@ -31,6 +31,7 @@ import {
 	type PlansEnv,
 } from './plans';
 import { errorResponse } from './errors';
+import { buildManifest, serveShortcutPage, SHORTCUT_PAGES, type ShortcutEnv } from './shortcut';
 
 export interface Env
 	extends AuthEnv,
@@ -46,9 +47,8 @@ export interface Env
 		AssigneeSummaryEnv,
 		FlyersEnv,
 		PlansEnv,
-		ConfigEnv {
-	ASSETS: { fetch(request: Request): Promise<Response> };
-}
+		ConfigEnv,
+		ShortcutEnv {}
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
@@ -76,6 +76,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			return new Response(buildConfigResponse(env), {
 				headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' },
 			});
+		}
+
+		if (url.pathname === '/manifest.webmanifest') {
+			return buildManifest(env);
+		}
+		if (SHORTCUT_PAGES.includes(url.pathname) && request.method === 'GET') {
+			return serveShortcutPage(request, env);
 		}
 
 		if (url.pathname === '/api/login' && request.method === 'POST') {

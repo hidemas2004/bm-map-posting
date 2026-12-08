@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- titleとapple-mobile-web-app-titleは、Workerが地域名（「藤沢」等）に置き換える（worker/shortcut.ts） -->
 <title>ポスティング管理</title>
+<meta name="apple-mobile-web-app-title" content="ポスティング管理">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <link rel="stylesheet" href="/style.css">
@@ -14,7 +19,7 @@
     <select id="term-select"></select>
     <span id="view-only-badge">閲覧専用</span>
     <select id="assignee-filter"></select>
-    <span id="current-user-name" title="ログイン中のユーザー"></span>
+    <button type="button" id="current-user-name" title="自分の担当だけを表示（もう一度押すと全体表示）" aria-pressed="false"></button>
     <div class="header-filters">
       <label class="header-checkbox">
         <input type="checkbox" id="polling-station-toggle"> 投票所

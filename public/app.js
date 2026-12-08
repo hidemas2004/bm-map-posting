@@ -2,7 +2,8 @@ const MAP_VIEW_FILTER = '__map_view__'; // 担当者フィルタの特殊値。�
 
 const session = requireSession();
 // ヘッダにログイン中のユーザー名を表示する（フィルタの右）
-document.getElementById('current-user-name').textContent = session.user?.name ?? '';
+const currentUserButton = document.getElementById('current-user-name');
+currentUserButton.textContent = session.user.name ?? '';
 
 // ヘッダの担当者フィルタ・チェックボックス（投票所・コメントフィルタ）・現在地ボタンの表示状態は、
 // バーガーメニュー内リンク（履歴一覧等）へ遷移して戻ってきた際もページがリロードされ
@@ -288,13 +289,30 @@ function populateAssigneeFilterSelect() {
 	// 復元した担当者がログイン不可になっていて選択肢にないときは、全体表示にする
 	if (![...select.options].some((o) => o.value === state.assigneeFilter)) state.assigneeFilter = '';
 	select.value = state.assigneeFilter;
+	updateCurrentUserButton();
 }
 
-document.getElementById('assignee-filter').addEventListener('change', (e) => {
-	state.assigneeFilter = e.target.value;
+/** ログイン名のボタンを、自分の担当だけを表示している間は青くする */
+function updateCurrentUserButton() {
+	const active = state.assigneeFilter === session.user.user_id;
+	currentUserButton.classList.toggle('active', active);
+	currentUserButton.setAttribute('aria-pressed', String(active));
+}
+
+function setAssigneeFilter(value) {
+	state.assigneeFilter = value;
+	document.getElementById('assignee-filter').value = value;
+	updateCurrentUserButton();
 	redrawStyles();
 	updateHeaderStats();
 	saveUiState();
+}
+
+document.getElementById('assignee-filter').addEventListener('change', (e) => setAssigneeFilter(e.target.value));
+
+// ログイン名を押すと自分の担当だけを表示し、もう一度押すと全体表示に戻す
+currentUserButton.addEventListener('click', () => {
+	setAssigneeFilter(state.assigneeFilter === session.user.user_id ? '' : session.user.user_id);
 });
 
 // 区画数が数千件規模の地域があり、デフォルトのSVGレンダラーだと区画ごとに個別のDOM要素
