@@ -46,6 +46,8 @@ const state = {
 	trackId: null, // 記録中のtrack_id（nullなら未記録）
 	trackWatchId: null,
 	trackBuffer: [], // サーバー未送信の座標点
+	trackLastKept: null, // 間引き後に最後に保存対象にした座標点
+	trackLatest: null, // 精度条件を満たした最新の座標点（間引きで捨てた点を含む）
 	trackFlushTimer: null,
 	trackPolyline: null, // 記録中にリアルタイム描画するpolyline
 	wakeLock: null,
@@ -1403,6 +1405,36 @@ gpsButton.addEventListener('click', () => {
 const TRACK_FLUSH_INTERVAL_MS = 20000;
 const TRACK_MAX_POINTS_PER_REQUEST = 200;
 
+// 座標点の間引き。watchPosition（高精度）は止まっていてもほぼ毎秒座標を返し、全部保存すると
+// 1点ごとにD1の書き込みが約3行（本体・インデックス・AUTOINCREMENT採番）発生して、アカウント共通の
+// 無料枠（1日10万行）を軌跡だけで使い切った（2026-12-09、旭区）。そのため、前に保存した点から
+// TRACK_MIN_DISTANCE_M 以上動いたときだけ保存し、止まっていても TRACK_MAX_INTERVAL_MS ごとに1点は
+// 保存する（記録の継続時間が分かるように）。誤差が TRACK_MAX_ACCURACY_M を超える点は保存しない。
+const TRACK_MIN_DISTANCE_M = 10;
+const TRACK_MAX_INTERVAL_MS = 30000;
+const TRACK_MAX_ACCURACY_M = 50;
+
+function trackDistanceMeters(a, b) {
+	const R = 6371000;
+	const toRad = (d) => (d * Math.PI) / 180;
+	const dLat = toRad(b.lat - a.lat);
+	const dLng = toRad(b.lng - a.lng);
+	const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+	return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// 間引き条件を満たす点なら保存バッファと地図の線に追加する。
+function keepTrackPoint(point) {
+	const last = state.trackLastKept;
+	if (last) {
+		const elapsed = new Date(point.recorded_at) - new Date(last.recorded_at);
+		if (trackDistanceMeters(last, point) < TRACK_MIN_DISTANCE_M && elapsed < TRACK_MAX_INTERVAL_MS) return;
+	}
+	state.trackLastKept = point;
+	state.trackBuffer.push(point);
+	state.trackPolyline.addLatLng([point.lat, point.lng]);
+}
+
 async function flushTrackBuffer() {
 	if (state.trackId === null || state.trackBuffer.length === 0) return;
 	const trackId = state.trackId;
@@ -1452,6 +1484,8 @@ async function startTracking() {
 
 	state.trackId = data.track_id;
 	state.trackBuffer = [];
+	state.trackLastKept = null;
+	state.trackLatest = null;
 	state.trackPolyline = L.polyline([], { color: TRACK_COLOR_TODAY, weight: 4 }).addTo(map);
 	trackRecordButton.classList.add('active');
 	gpsButton.disabled = true;
@@ -1464,13 +1498,17 @@ async function startTracking() {
 	state.trackWatchId = navigator.geolocation.watchPosition(
 		(pos) => {
 			const latlng = [pos.coords.latitude, pos.coords.longitude];
-			state.trackBuffer.push({
+			const point = {
 				lat: pos.coords.latitude,
 				lng: pos.coords.longitude,
 				recorded_at: new Date(pos.timestamp).toISOString(),
 				accuracy: pos.coords.accuracy,
-			});
-			state.trackPolyline.addLatLng(latlng);
+			};
+			if (point.accuracy <= TRACK_MAX_ACCURACY_M) {
+				// 終了時に最後の位置を保存するため、精度条件を満たした最新の点は間引きに関係なく覚えておく
+				state.trackLatest = point;
+				keepTrackPoint(point);
+			}
 			if (!state.gpsMarker) {
 				state.gpsMarker = L.marker(latlng, {
 					icon: L.divIcon({ className: '', html: '<div class="gps-dot"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
@@ -1505,6 +1543,12 @@ async function stopTracking() {
 		clearInterval(state.trackFlushTimer);
 		state.trackFlushTimer = null;
 	}
+	// 間引きで捨てた最後の位置を保存し、軌跡の終点と終了時刻を実際に近づける
+	if (state.trackLatest && state.trackLatest !== state.trackLastKept) {
+		state.trackBuffer.push(state.trackLatest);
+	}
+	state.trackLastKept = null;
+	state.trackLatest = null;
 	// オフライン等で送信不能な場合の無限ループを避けるため試行回数に上限を設ける
 	for (let attempts = 0; state.trackBuffer.length > 0 && attempts < 5; attempts++) {
 		await flushTrackBuffer();
