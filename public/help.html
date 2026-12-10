@@ -34,6 +34,16 @@
       </li>
       <li><a href="#header-items">ヘッダの項目</a></li>
       <li><a href="#menu">メニューの項目</a></li>
+      <li><a href="#faq">よくある質問</a>
+        <ol>
+          <li><a href="#faq-location">位置情報が取得できない</a></li>
+          <li><a href="#faq-location-iphone">iPhoneの位置情報の設定</a></li>
+          <li><a href="#faq-location-android">Androidの位置情報の設定</a></li>
+          <li><a href="#faq-location-ask">何度も位置情報の利用を聞かれる</a></li>
+          <li><a href="#faq-track">軌跡が記録されない・途切れる</a></li>
+          <li><a href="#faq-pin">現在地にピンを立てたい</a></li>
+        </ol>
+      </li>
     </ol>
   </nav>
 
@@ -276,6 +286,7 @@
       <div class="item" id="h-gps"><span class="num">7</span><div>
         <h4>📍 現在地</h4>
         <p>押すと現在地を青い点で表示し、地図をその場所に移動します。表示中はボタンが青くなり、もう一度押すと消えます。初めて使うときは、ブラウザから位置情報の利用許可を求められます。</p>
+        <p>現在地が出ないときや、何度も許可を求められるときは、<a href="#faq-location">よくある質問</a>を見てください。</p>
       </div></div>
 
       <div class="item" id="h-track"><span class="num">8</span><div>
@@ -287,6 +298,7 @@
           <p>データの保存量を抑えるため、軌跡は10m以上動いたとき（止まっているときは30秒ごと）に記録します。位置の誤差が大きいとき（50m超、屋内など）は記録しません。</p>
         </div>
         <p>記録した軌跡は、メニューの<a href="#m-track">軌跡照会</a>で確認できます。</p>
+        <p>軌跡が記録されないときは、<a href="#faq-track">よくある質問</a>を見てください。</p>
       </div></div>
 
       <div class="item" id="h-menu"><span class="num">9</span><div>
@@ -467,6 +479,76 @@
         <p>ログインは、最後に使ってから24時間続きます（使うたびに延びます）。ブラウザを閉じてもログインしたままなので、共用の端末を使ったときは、使い終わったら<strong>必ずログアウト</strong>してください。</p>
         <p>端末をなくしたときは、すぐに管理者へ連絡してください。管理者は<a href="#m-users">ユーザー管理</a>でその人をログイン不可（0）にします。合言葉を変えるだけでは、ログイン済みの端末は使えるままです。</p>
       </div></div>
+    </div>
+  </section>
+
+  <!-- ================= 4. よくある質問 ================= -->
+  <section class="chapter" id="faq">
+    <h2><span class="no">4</span>よくある質問</h2>
+
+    <div class="sec" id="faq-location">
+      <h3><span class="no">4-1</span>位置情報が取得できない（現在地が出ない・軌跡記録が止まる）</h3>
+      <p>次の3つがすべてそろっていないと、現在地は取得できません。</p>
+      <ol>
+        <li><strong>端末の位置情報がオン</strong>になっている</li>
+        <li><strong>ブラウザ（SafariやChrome）とこのサイトに、位置情報の利用を許可</strong>している</li>
+        <li><strong>「正確な位置情報」がオン</strong>になっている（オフだと誤差が大きく、軌跡が記録されません）</li>
+      </ol>
+      <p>設定のしかたは、<a href="#faq-location-iphone">iPhoneの場合</a>・<a href="#faq-location-android">Androidの場合</a>を見てください。設定を直したら、地図の画面を開き直してから📍（または🔴）をもう一度押してください。</p>
+      <div class="note">
+        <p>設定画面の項目名は、機種やOSのバージョンによって少し違うことがあります。似た名前の項目を探してください。</p>
+      </div>
+    </div>
+
+    <div class="sec" id="faq-location-iphone">
+      <h3><span class="no">4-2</span>iPhoneの位置情報の設定（Safari）</h3>
+      <ol>
+        <li>「設定」→「プライバシーとセキュリティ」→「位置情報サービス」を<strong>オン</strong>にする。</li>
+        <li>同じ画面を下へスクロールして「Safari Webサイト」を開き、「このAppの使用中」を選び、「正確な位置情報」を<strong>オン</strong>にする。</li>
+        <li>「設定」→「アプリ」→「Safari」→（下の方の「Webサイトの設定」にある）「位置情報」を<strong>「許可」</strong>にする。<br>「確認」のままだと、使っている途中で何度も「位置情報を使ってもよいか」と聞かれます（<a href="#faq-location-ask">4-4</a>）。iOSのバージョンによっては「設定」→「Safari」→「位置情報」です。</li>
+        <li>それでも聞かれる場合や、一度「許可しない」を押してしまった場合は、地図の画面でアドレスバーの左端のボタン（「ぁあ」や「≡」の形）→「Webサイトの設定」→「位置情報」を<strong>「許可」</strong>にする。</li>
+      </ol>
+      <div class="note">
+        <p>ホーム画面のアイコンから開いていて、追加するときに「Webアプリとして開く」をオンにした場合は、Safariとは別の扱いになります。上の設定をしてもうまくいかないときは、アイコンを削除し、「Webアプリとして開く」をオフにして追加し直してください（<a href="#home-icon">1-6</a>）。</p>
+      </div>
+    </div>
+
+    <div class="sec" id="faq-location-android">
+      <h3><span class="no">4-3</span>Androidの位置情報の設定（Chrome）</h3>
+      <ol>
+        <li>「設定」→「位置情報」を<strong>オン</strong>にする（画面上端から下へスワイプして出る「位置情報」のボタンでも切り替えられます）。</li>
+        <li>「設定」→「アプリ」→「Chrome」→「権限」→「位置情報」を<strong>「アプリの使用中のみ許可」</strong>にし、「正確な位置情報を使用」を<strong>オン</strong>にする。</li>
+        <li>地図の画面で、アドレスバーの左端のアイコン→「権限」（または「サイトの設定」）→「位置情報」を<strong>オン（許可）</strong>にする。<br>一度「ブロック」してしまった場合は、Chromeの右上「︙」→「設定」→「サイトの設定」→「位置情報」で、このサイトのブロックを解除してください。</li>
+        <li>「設定」→「位置情報」→「位置情報サービス」→「Googleの位置情報の精度」をオンにすると、建物の近くや屋内でも位置が正確になりやすくなります。</li>
+      </ol>
+      <div class="note">
+        <p>省電力（バッテリーセーバー）モードがオンだと、位置情報が取りにくくなることがあります。</p>
+      </div>
+    </div>
+
+    <div class="sec" id="faq-location-ask">
+      <h3><span class="no">4-4</span>許可しているのに、何度も「位置情報を使ってもよいか」と聞かれる</h3>
+      <p>多くはiPhoneで起こります。iPhoneの位置情報の許可は、次の2段階に分かれています。</p>
+      <ul>
+        <li><strong>iPhone全体の設定</strong>：Safariが位置情報を使ってよいか（<a href="#faq-location-iphone">4-2</a>の1・2）</li>
+        <li><strong>Safariの、サイトごとの設定</strong>：このサイトが位置情報を使ってよいか（<a href="#faq-location-iphone">4-2</a>の3・4）</li>
+      </ul>
+      <p>後者が「確認」（最初の状態）のままだと、前者を「このAppの使用中」にしていても、Safariはページを開き直したときなどに改めて確認してきます。このツールは、現在地を表示したままメニューの画面から地図に戻ると現在地の表示をやり直すため、そのたびに聞かれることがあります。</p>
+      <p><strong>4-2の3（または4）で「許可」にすると、聞かれなくなります。</strong>Androidの場合は、<a href="#faq-location-android">4-3</a>の3でこのサイトを「許可」にしてください。</p>
+    </div>
+
+    <div class="sec" id="faq-track">
+      <h3><span class="no">4-5</span>軌跡が記録されない・途切れる</h3>
+      <ul>
+        <li><strong>「正確な位置情報」がオフ</strong>：位置の誤差が50mを超える点は記録しないため、オフのままだと軌跡がほとんど残りません。iPhoneは<a href="#faq-location-iphone">4-2</a>の2、Androidは<a href="#faq-location-android">4-3</a>の2でオンにしてください。</li>
+        <li><strong>別のアプリや画面に切り替えた・画面を消した</strong>：記録は地図画面を表示している間だけ続きます（<a href="#h-track">⑧ 軌跡記録</a>）。戻ったら🔴をもう一度押してください。</li>
+        <li><strong>屋内や高い建物の間</strong>：誤差が大きくなり、記録されないことがあります。</li>
+      </ul>
+    </div>
+
+    <div class="sec" id="faq-pin">
+      <h3><span class="no">4-6</span>現在地にピンを立てたい</h3>
+      <p>ピン（コメント）は、地図上で<strong>長押し（またはダブルタップ）した場所</strong>に立てる機能で（<a href="#h-comment">⑤ コメント</a>）、位置情報は使いません。今いる場所に立てたいときは、先に<a href="#h-gps">📍 現在地</a>で自分の位置（青い点）を表示し、その場所を長押ししてください。現在地が出ないときは、<a href="#faq-location">4-1</a>を見てください。</p>
     </div>
   </section>
 </main>
