@@ -1356,9 +1356,28 @@ function stopGpsWatch() {
 
 const gpsButton = document.getElementById('gps-button');
 
+// 位置情報の取得失敗を知らせ、使い方の「よくある質問」へ誘導する（位置情報の設定ミスによる問い合わせが
+// 多いため）。alertではリンクを押せないのでconfirmで開くか尋ねる。err（GeolocationPositionError）が
+// 無いときは、端末・ブラウザが位置情報に対応していない場合。
+function notifyGeolocationError(err) {
+	let reason;
+	if (!err) {
+		reason = 'この端末（ブラウザ）は位置情報に対応していません。';
+	} else if (err.code === 1) {
+		// PERMISSION_DENIED
+		reason = '位置情報の利用が許可されていません。端末とブラウザの位置情報の設定を確認してください。';
+	} else {
+		// POSITION_UNAVAILABLE / TIMEOUT
+		reason = '現在地を特定できませんでした。端末の位置情報がオンになっているか、屋外など電波の届く場所かを確認してください。';
+	}
+	if (confirm(`位置情報の取得に失敗しました。\n${reason}\n\n設定方法を「使い方 > よくある質問」で確認できます。開きますか？`)) {
+		location.href = '/help.html#faq-location';
+	}
+}
+
 function startGpsWatch() {
 	if (!navigator.geolocation) {
-		alert('この端末は位置情報に対応していません');
+		notifyGeolocationError(null);
 		return;
 	}
 	gpsButton.classList.add('active');
@@ -1378,9 +1397,11 @@ function startGpsWatch() {
 				firstFix = false;
 			}
 		},
-		() => {
-			alert('現在地を取得できませんでした');
+		(err) => {
 			stopGpsWatch();
+			// 使い方へ移動して戻ったときに現在地表示が自動で再開し、同じエラーを繰り返さないよう保存し直す
+			saveUiState();
+			notifyGeolocationError(err);
 		},
 		{ enableHighAccuracy: true },
 	);
@@ -1471,7 +1492,7 @@ const trackRecordButton = document.getElementById('track-record-button');
 async function startTracking() {
 	stopGpsWatch();
 	if (!navigator.geolocation) {
-		alert('この端末は位置情報に対応していません');
+		notifyGeolocationError(null);
 		return;
 	}
 
@@ -1521,9 +1542,10 @@ async function startTracking() {
 				firstFix = false;
 			}
 		},
-		() => {
-			alert('現在地を取得できませんでした');
-			stopTracking();
+		async (err) => {
+			// 未送信の点を失わないよう、記録の終了（送信）を待ってから使い方へ誘導する
+			await stopTracking();
+			notifyGeolocationError(err);
 		},
 		{ enableHighAccuracy: true },
 	);
