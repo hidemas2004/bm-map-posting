@@ -6,7 +6,7 @@
 <title>ポスティング管理 ユーザー管理</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="list-page">
+<body class="list-page users-page">
 <header id="header">
   <div class="header-row">
     <h1>ユーザー管理</h1>
@@ -18,13 +18,15 @@
 <main class="list-main">
   <div class="list-toolbar">
     <span id="user-count"></span>
-    <button id="add-user-button" type="button">ユーザーを追加</button>
-    <button id="csv-download-button" type="button">CSVダウンロード</button>
+    <div class="toolbar-buttons">
+      <button id="add-user-button" type="button">追加</button>
+      <button id="csv-download-button" type="button">CSVダウンロード</button>
+    </div>
   </div>
   <div class="data-table-wrap">
     <table class="data-table">
       <thead>
-        <tr><th>user_id</th><th>氏名</th><th>権限</th><th>ログイン可否</th><th></th></tr>
+        <tr><th>user_id</th><th class="name-col">氏名</th><th>権限</th><th>ログイン</th><th></th></tr>
       </thead>
       <tbody id="users-tbody"></tbody>
     </table>

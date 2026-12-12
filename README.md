@@ -219,7 +219,7 @@ CSVダウンロードに対応している（スプレッドシートでの目�
   - `passphrase`列を空欄にすると、既存ユーザーの合言葉は変更しない。新規ユーザーは必須
   - `role`省略時は「一般」、`active`省略時は`1`（ログイン可）として扱う
   - 想定運用: CSVダウンロード→表計算ソフトで編集（変更する合言葉のセルだけ入力）→アップロード
-- 明細単位の操作（画面の「ユーザーを追加」「修正」「削除」。`worker/users.ts`）
+- 明細単位の操作（画面の「追加」「修正」「削除」。`worker/users.ts`）
   - `POST /api/users`: `{name, role, passphrase}`で1人追加。`user_id`は自動採番（管理者`adminNN`・一般`userNN`、
     NNは2桁ゼロ埋めで「その権限の登録人数＋1」。使用済みなら空き番号まで進める）。ログイン可で登録
   - `PUT /api/users/:id`: `{name, role, active, passphrase}`で修正。`passphrase`空欄なら変更しない。

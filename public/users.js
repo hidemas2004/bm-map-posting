@@ -73,9 +73,9 @@ async function loadUsers() {
 		for (const u of users) {
 			const tr = document.createElement('tr');
 			addCell(tr, u.user_id);
-			addCell(tr, u.name);
+			addCell(tr, u.name, 'name-col');
 			addCell(tr, u.role);
-			addCell(tr, u.active ? 'ログイン可' : 'ログイン不可');
+			addCell(tr, u.active ? '可' : '不可');
 			addRowActions(tr, u);
 			tbody.appendChild(tr);
 		}

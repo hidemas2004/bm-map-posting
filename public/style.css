@@ -453,3 +453,19 @@ body.list-page #header a#back-link {
   .flyers-page .data-table td.row-actions > * + * { margin-left: 3px; }
   .flyers-page .data-table td.url-cell { max-width: 7em; }
 }
+
+/* ---- ユーザー管理（users.html） ---- */
+/* ツールバーの[追加][CSVダウンロード]を右寄せでまとめる（件数は左） */
+.list-toolbar .toolbar-buttons { display: flex; gap: 8px; margin-left: auto; }
+/* スマホで右端の[修正][削除]まで画面幅に収まるよう、余白を詰め、余った幅は氏名の列に回す（長ければ折り返す） */
+@media (max-width: 480px) {
+  .users-page .list-main { padding: 12px 8px; }
+  .users-page .data-table { width: 100%; }
+  .users-page .data-table th, .users-page .data-table td { padding: 8px 4px; }
+  .users-page .data-table th:first-child, .users-page .data-table td:first-child { padding-left: 8px; }
+  .users-page .data-table td.name-col { white-space: normal; word-break: break-all; }
+  .users-page .data-table td:not(.name-col):not(.empty-row) { width: 1px; }
+  .users-page .data-table td.row-actions { padding-right: 6px; }
+  .users-page .data-table td.row-actions > * { padding: 6px 7px; }
+  .users-page .data-table td.row-actions > * + * { margin-left: 3px; }
+}
