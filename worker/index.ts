@@ -1,5 +1,5 @@
 import { handleLogin, renewSession, requireAdmin, requireAuth, type AuthEnv } from './auth';
-import { exportUsersCsv, importUsers, listActiveUsers, listUsers, type UsersEnv } from './users';
+import { createUser, deleteUser, exportUsersCsv, importUsers, listActiveUsers, listUsers, updateUser, type UsersEnv } from './users';
 import { exportAreasCsv, importAreas, listAreas, listAreasWithCurrentTerm, type AreasEnv } from './areas';
 import { createNewTerm, getTermData, getTermDataChanges, listTerms, type TermsEnv } from './terms';
 import { recordDistribution, setAreaManager, setAssignee, type RecordsEnv } from './records';
@@ -211,6 +211,23 @@ async function handle(request: Request, env: Env): Promise<Response> {
 					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
 				}
 				return importUsers(request, env);
+			}
+			// ユーザーの明細単位の追加・修正・削除（管理者のみ）。/api/users/export 等のGETは上で処理済み
+			const userIdMatch = url.pathname.match(/^\/api\/users\/([^/]+)$/);
+			if ((url.pathname === '/api/users' && request.method === 'POST') || (userIdMatch && ['PUT', 'DELETE'].includes(request.method))) {
+				const admin = await requireAdmin(request, env);
+				if (!admin) {
+					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
+				}
+				if (!userIdMatch) return createUser(request, env);
+				let targetId: string;
+				try {
+					targetId = decodeURIComponent(userIdMatch[1]);
+				} catch {
+					return Response.json({ error: 'ユーザーの指定が不正です' }, { status: 400 });
+				}
+				if (request.method === 'PUT') return updateUser(request, env, admin, targetId);
+				return deleteUser(env, admin, targetId);
 			}
 			if (url.pathname === '/api/polling-stations' && request.method === 'GET') {
 				return listPollingStations(env);

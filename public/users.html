@@ -18,12 +18,13 @@
 <main class="list-main">
   <div class="list-toolbar">
     <span id="user-count"></span>
+    <button id="add-user-button" type="button">ユーザーを追加</button>
     <button id="csv-download-button" type="button">CSVダウンロード</button>
   </div>
   <div class="data-table-wrap">
     <table class="data-table">
       <thead>
-        <tr><th>user_id</th><th>氏名</th><th>権限</th><th>ログイン可否</th></tr>
+        <tr><th>user_id</th><th>氏名</th><th>権限</th><th>ログイン可否</th><th></th></tr>
       </thead>
       <tbody id="users-tbody"></tbody>
     </table>
@@ -42,6 +43,39 @@
     <p class="success" id="import-success"></p>
   </section>
 </main>
+
+<div id="user-modal" class="modal-overlay">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+    <div class="title" id="user-modal-title"></div>
+    <label class="modal-field">user_id
+      <input type="text" id="user-id" disabled>
+    </label>
+    <label class="modal-field">氏名
+      <input type="text" id="user-name" maxlength="50">
+    </label>
+    <label class="modal-field">権限
+      <select id="user-role">
+        <option value="一般">一般</option>
+        <option value="管理者">管理者</option>
+      </select>
+    </label>
+    <label class="modal-field">合言葉
+      <input type="text" id="user-passphrase" autocomplete="off" maxlength="100">
+    </label>
+    <p class="hint" id="user-passphrase-hint">空欄のままにすると、合言葉は変更しません。</p>
+    <label class="modal-field" id="user-active-field">ログイン可否
+      <select id="user-active">
+        <option value="1">ログイン可</option>
+        <option value="0">ログイン不可</option>
+      </select>
+    </label>
+    <p class="error" id="user-error"></p>
+    <div class="actions">
+      <button type="button" id="user-cancel" class="button-secondary">キャンセル</button>
+      <button type="button" id="user-submit" class="button-primary">保存</button>
+    </div>
+  </div>
+</div>
 <script src="/session.js"></script>
 <script src="/users.js"></script>
 </body>
