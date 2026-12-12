@@ -461,9 +461,10 @@ body.list-page #header a#back-link {
 /* ---- ユーザー管理（users.html） ---- */
 /* ツールバーの[追加][CSVダウンロード]を右寄せでまとめる（件数は左） */
 .list-toolbar .toolbar-buttons { display: flex; gap: 8px; margin-left: auto; }
-/* user_id の列は折り返さず、IDの長さぴったりの幅にする（width: 1px で最小幅まで縮める）。
-   端末のフォントによって文字幅が違うため、固定幅だと adminNN が折り返すことがある。余った幅は氏名の列に回る */
-.users-page .data-table .id-col { width: 1px; white-space: nowrap; }
+/* user_id の列の幅は、見出しの中の見えない「admin00」（.width-ruler）で決める。端末のフォントが何でも
+   adminNN・userNN がちょうど1行に収まる幅になる。それより長いIDは折り返し、余った幅は氏名の列に回る */
+.users-page .data-table .id-col { width: 1px; }
+.users-page .data-table td.id-col { white-space: normal; word-break: break-all; }
 .users-page .data-table .center { text-align: center; }
 /* スマホで右端の[修正][削除]まで画面幅に収まるよう、余白を詰め、余った幅は氏名の列に回す（長ければ折り返す） */
 @media (max-width: 480px) {
