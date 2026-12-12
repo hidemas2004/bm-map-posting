@@ -1199,6 +1199,7 @@ function setupDeltaButtons(form) {
 
 	const setSign = (next) => {
 		sign = next;
+		form.querySelector('.delta-buttons').classList.toggle('minus', sign < 0); // 10・5・1の色（＋は青、−は赤）
 		for (const b of signButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.sign) === sign));
 	};
 	const currentValue = () => parseInt(input.value, 10) || 0;

@@ -259,9 +259,10 @@ body.list-page #header a#back-link {
 /* 枚数の入力ボタン。連打しても画面が拡大しないよう、上で touch-action を指定している */
 .popup-content .delta-buttons { display: flex; align-items: center; justify-content: space-between; gap: 4px; user-select: none; -webkit-user-select: none; }
 .popup-content .delta-buttons button { font-weight: 700; padding: 0; }
-.popup-content .delta-buttons .round { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid #2563eb; background: #eff6ff; color: #1d4ed8; font-size: 16px; }
-.popup-content .delta-buttons .round:active { background: #bfdbfe; }
-.popup-content .delta-buttons .round.clear { border-color: #9ca3af; background: #f3f4f6; color: #374151; font-size: 11px; }
+.popup-content .delta-buttons .round { width: 44px; height: 44px; flex: none; border-radius: 50%; border: none; background: #2563eb; color: #fff; font-size: 18px; }
+.popup-content .delta-buttons.minus .round { background: #dc2626; }
+.popup-content .delta-buttons .round:active { filter: brightness(0.8); }
+.popup-content .delta-buttons .round.clear { border: 1px solid #9ca3af; background: #f3f4f6; color: #374151; font-size: 11px; }
 .popup-content .sign-toggle { display: inline-flex; flex: none; border: 1px solid #9ca3af; border-radius: 8px; overflow: hidden; }
 .popup-content .sign-toggle button { width: 32px; height: 42px; border: none; background: #fff; color: #6b7280; font-size: 18px; }
 .popup-content .sign-toggle button[data-sign="1"][aria-pressed="true"] { background: #2563eb; color: #fff; }
@@ -331,12 +332,12 @@ body.list-page #header a#back-link {
   width: 140px; height: 140px; border-radius: 50%; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   font-size: 48px; font-weight: 800; line-height: 1; white-space: nowrap;
-  background: rgba(255,255,255,0.8); border: 4px solid currentColor;
+  color: #fff;
   animation: record-effect-shrink 0.5s ease-in forwards;
 }
 .record-effect.long { font-size: 34px; }
-.record-effect.plus { color: #2563eb; background: rgba(219,234,254,0.8); }
-.record-effect.minus { color: #dc2626; background: rgba(254,226,226,0.8); }
+.record-effect.plus { background: rgba(37,99,235,0.8); }
+.record-effect.minus { background: rgba(220,38,38,0.8); }
 @keyframes record-effect-shrink {
   0%, 40% { transform: translate(0, 0) scale(1); opacity: 1; }
   100% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(0); opacity: 0.4; }
