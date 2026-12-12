@@ -222,6 +222,10 @@ body.list-page #header a#back-link {
   margin-left: 8px; padding: 8px 14px; border-radius: 6px; border: none;
   background: #2563eb; color: #fff; font-size: 14px; cursor: pointer;
 }
+/* スマホではファイル選択の下に[アップロードして反映]が折り返すので、左の余白をなくして左端にそろえる */
+@media (max-width: 480px) {
+  .import-section button { display: block; margin: 8px 0 0; }
+}
 .import-section .error { color: #dc2626; font-size: 13px; margin: 8px 0 0; }
 .import-section .success { color: #15803d; font-size: 13px; margin: 8px 0 0; }
 .import-section .warning { color: #b45309; font-size: 13px; margin: 8px 0 0; }
@@ -453,3 +457,28 @@ body.list-page #header a#back-link {
   .flyers-page .data-table td.row-actions > * + * { margin-left: 3px; }
   .flyers-page .data-table td.url-cell { max-width: 7em; }
 }
+
+/* ---- ユーザー管理（users.html） ---- */
+/* ツールバーの[追加][CSVダウンロード]を右寄せでまとめる（件数は左） */
+.list-toolbar .toolbar-buttons { display: flex; gap: 8px; margin-left: auto; }
+/* user_id の列の幅は、見出しの中の見えない「admin00」（.width-ruler）で決める。端末のフォントが何でも
+   adminNN・userNN がちょうど1行に収まる幅になる。それより長いIDは折り返し、余った幅は氏名の列に回る */
+.users-page .data-table .id-col { width: 1px; }
+.users-page .data-table td.id-col { white-space: normal; word-break: break-all; }
+.users-page .data-table .center { text-align: center; }
+/* スマホで右端の[修正][削除]まで画面幅に収まるよう、余白を詰め、余った幅は氏名の列に回す（長ければ折り返す） */
+@media (max-width: 480px) {
+  .users-page .list-main { padding: 12px 8px; }
+  .users-page .data-table { width: 100%; }
+  .users-page .data-table th, .users-page .data-table td { padding: 8px 4px; }
+  .users-page .data-table th:first-child, .users-page .data-table td:first-child { padding-left: 8px; }
+  .users-page .data-table td.name-col { white-space: normal; word-break: break-all; }
+  .users-page .data-table td:not(.name-col):not(.empty-row) { width: 1px; }
+  .users-page .data-table td.row-actions { padding-right: 6px; }
+  .users-page .data-table td.row-actions > * { padding: 6px 7px; }
+  .users-page .data-table td.row-actions > * + * { margin-left: 3px; }
+  /* 入力欄の文字が16px未満だと、iPhoneは入力欄を開いたときに画面を拡大し、閉じても拡大したままになる */
+  .users-page .modal-field input[type=text], .users-page .modal-field select { font-size: 16px; }
+}
+/* ボタンの素早い連続タップで画面が拡大されないようにする */
+.users-page button { touch-action: manipulation; }
