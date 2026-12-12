@@ -72,10 +72,10 @@ async function loadUsers() {
 	} else {
 		for (const u of users) {
 			const tr = document.createElement('tr');
-			addCell(tr, u.user_id);
+			addCell(tr, u.user_id, 'id-col');
 			addCell(tr, u.name, 'name-col');
-			addCell(tr, u.role);
-			addCell(tr, u.active ? '可' : '不可');
+			addCell(tr, u.role, 'center');
+			addCell(tr, u.active ? '可' : '不可', 'center');
 			addRowActions(tr, u);
 			tbody.appendChild(tr);
 		}
