@@ -246,9 +246,27 @@ body.list-page #header a#back-link {
 .popup-content .rate-bar-outer { background: #e5e7eb; border-radius: 4px; height: 10px; overflow: hidden; margin: 4px 0; }
 .popup-content .rate-bar-inner { background: #2563eb; height: 100%; }
 .popup-content .record-form { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.popup-content .record-form input[type=number] { padding: 6px; font-size: 14px; width: 100%; }
+.popup-content .record-form .delta-field { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.popup-content .record-form input[type=number] { padding: 6px; font-size: 16px; flex: 1; min-width: 0; width: 0; }
+.popup-content .record-form p { margin: 0; }
+.popup-content .record-form .error:empty { display: none; }
 .popup-content .record-form .hint { font-size: 11px; color: #6b7280; }
-.popup-content .record-form button { padding: 8px; background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+.popup-content .record-form button { cursor: pointer; touch-action: manipulation; }
+.popup-content .record-form .actions { display: flex; gap: 8px; }
+.popup-content .record-form .actions button { flex: 1; padding: 10px 8px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; }
+.popup-content .record-form .actions button[data-action="cancel-record"] { background: #fff; color: #374151; border-color: #9ca3af; }
+.popup-content .record-form .actions button:disabled { opacity: 0.5; cursor: default; }
+/* 枚数の入力ボタン。連打しても画面が拡大しないよう、上で touch-action を指定している */
+.popup-content .delta-buttons { display: flex; align-items: center; justify-content: space-between; gap: 4px; user-select: none; -webkit-user-select: none; }
+.popup-content .delta-buttons button { font-weight: 700; padding: 0; }
+.popup-content .delta-buttons .round { width: 44px; height: 44px; flex: none; border-radius: 50%; border: none; background: #2563eb; color: #fff; font-size: 18px; }
+.popup-content .delta-buttons.minus .round { background: #dc2626; }
+.popup-content .delta-buttons .round:active { filter: brightness(0.8); }
+.popup-content .delta-buttons .round.clear { border: 1px solid #9ca3af; background: #f3f4f6; color: #374151; font-size: 11px; }
+.popup-content .sign-toggle { display: inline-flex; flex: none; border: 1px solid #9ca3af; border-radius: 8px; overflow: hidden; }
+.popup-content .sign-toggle button { width: 32px; height: 42px; border: none; background: #fff; color: #6b7280; font-size: 18px; }
+.popup-content .sign-toggle button[data-sign="1"][aria-pressed="true"] { background: #2563eb; color: #fff; }
+.popup-content .sign-toggle button[data-sign="-1"][aria-pressed="true"] { background: #dc2626; color: #fff; }
 .popup-content .recorded-by { font-size: 11px; color: #6b7280; }
 .popup-content .error { color: #dc2626; font-size: 12px; }
 .popup-content .conflict-banner { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: 4px; padding: 6px 8px; margin: 4px 0 8px; font-size: 12px; line-height: 1.5; }
@@ -307,6 +325,29 @@ body.list-page #header a#back-link {
   0% { box-shadow: 0 0 0 0 rgba(37,99,235,0.6); }
   70% { box-shadow: 0 0 0 14px rgba(37,99,235,0); }
   100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
+}
+
+/* 記録した枚数の表示（app.js の showRecordEffect。0.5秒で消す）。数字を読めるよう、はじめは大きさを保ってから縮める */
+.record-effect {
+  width: 140px; height: 140px; border-radius: 50%; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 48px; font-weight: 800; line-height: 1; white-space: nowrap;
+  color: #fff;
+  animation: record-effect-shrink 0.5s ease-in forwards;
+}
+.record-effect.long { font-size: 34px; }
+.record-effect.plus { background: rgba(37,99,235,0.8); }
+.record-effect.minus { background: rgba(220,38,38,0.8); }
+@keyframes record-effect-shrink {
+  0%, 40% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(0); opacity: 0.4; }
+}
+@keyframes record-effect-fade {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-effect { animation-name: record-effect-fade; }
 }
 
 /* 投票所ピン（issue#13）。しずく型はCSSのみで表現: 正方形を角丸+回転させ、先端(下)が
