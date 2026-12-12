@@ -892,17 +892,33 @@ function buildPopupContent(row, layer) {
 		const form = document.createElement('div');
 		form.className = 'record-form';
 		form.innerHTML = `
-			<label>今回の配布枚数:
+			<label class="delta-field">今回の配布枚数:
 				<input type="number" step="1" placeholder="枚数" data-role="delta-input">
 			</label>
-			<span class="hint">※ 負数を入力すると減算されます</span>
+			<div class="delta-buttons">
+				<span class="sign-toggle" role="group" aria-label="加算・減算の切り替え">
+					<button type="button" data-sign="1" aria-label="プラス（加算）">＋</button><button type="button" data-sign="-1" aria-label="マイナス（減算）">−</button>
+				</span>
+				<button type="button" class="round" data-step="10">10</button>
+				<button type="button" class="round" data-step="5">5</button>
+				<button type="button" class="round" data-step="1">1</button>
+				<button type="button" class="round clear" data-action="clear-delta">クリア</button>
+			</div>
+			<span class="hint">※ −にすると減算されます</span>
 			<p class="recorded-by">記録者: ${session.user.name}（ログイン中ユーザー）</p>
 			<p class="error" data-role="record-error"></p>
-			<button type="button" data-action="submit-record">記録する</button>
+			<div class="actions">
+				<button type="button" data-action="cancel-record">キャンセル</button>
+				<button type="button" data-action="submit-record">記録する</button>
+			</div>
 		`;
 		container.appendChild(form);
+		setupDeltaButtons(form);
 
-		form.querySelector('[data-action="submit-record"]').addEventListener('click', async () => {
+		form.querySelector('[data-action="cancel-record"]').addEventListener('click', () => layer.closePopup());
+
+		const submitButton = form.querySelector('[data-action="submit-record"]');
+		const submitRecord = async () => {
 			const input = form.querySelector('[data-role="delta-input"]');
 			const errorEl = form.querySelector('[data-role="record-error"]');
 			const delta = parseInt(input.value, 10);
@@ -960,6 +976,16 @@ function buildPopupContent(row, layer) {
 			scheduleSaveTermCache();
 			layer.setPopupContent(buildPopupContent(data, layer));
 			layer.getPopup().update();
+			showRecordEffect(layer.getPopup().getLatLng(), delta);
+		};
+		submitButton.addEventListener('click', async () => {
+			// 二度押しで同じ枚数を続けて送らないよう、処理が終わるまで押せなくする
+			submitButton.disabled = true;
+			try {
+				await submitRecord();
+			} finally {
+				submitButton.disabled = false;
+			}
 		});
 	}
 
@@ -1158,6 +1184,88 @@ function buildAssigneeEditContent(row, layer) {
 	});
 
 	return container;
+}
+
+/**
+ * 配布枚数の入力ボタン（＋／−・10・5・1・クリア）。ボタンは数字フィールドを書き換えるだけで、記録する枚数は
+ * フィールドの値で決まる（キーボードで直接入力してもよい）。＋／−はフィールドの数字全体の符号を表す。
+ */
+function setupDeltaButtons(form) {
+	const input = form.querySelector('[data-role="delta-input"]');
+	const signButtons = form.querySelectorAll('button[data-sign]');
+	let sign = 1;
+	// 空のまま−にした直後は、次にキーボードで入力された数を負数にする（1文字目で「-」が付き、続きはそのまま入力できる）
+	let negateNextInput = false;
+
+	const setSign = (next) => {
+		sign = next;
+		for (const b of signButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.sign) === sign));
+	};
+	const currentValue = () => parseInt(input.value, 10) || 0;
+	const armNegate = () => {
+		negateNextInput = sign < 0 && currentValue() === 0;
+	};
+
+	for (const b of signButtons) {
+		b.addEventListener('click', () => {
+			setSign(Number(b.dataset.sign));
+			const value = currentValue();
+			if (value !== 0) input.value = String(sign * Math.abs(value));
+			armNegate();
+		});
+	}
+	for (const b of form.querySelectorAll('button[data-step]')) {
+		b.addEventListener('click', () => {
+			input.value = String(currentValue() + sign * Number(b.dataset.step));
+			negateNextInput = false;
+		});
+	}
+	form.querySelector('[data-action="clear-delta"]').addEventListener('click', () => {
+		input.value = '';
+		armNegate();
+	});
+	input.addEventListener('input', () => {
+		const value = currentValue();
+		if (value === 0) return; // 空・「-」だけの入力途中では＋／−を変えない
+		if (negateNextInput && value > 0) input.value = String(-value);
+		negateNextInput = false;
+		setSign(currentValue() < 0 ? -1 : 1);
+	});
+	setSign(1);
+}
+
+// 記録できたことを知らせる丸を出すペイン。開いたままのポップアップ（z-index 700）より手前に重ね、操作は妨げない
+const recordEffectPane = map.createPane('recordEffect');
+recordEffectPane.style.zIndex = '710';
+recordEffectPane.style.pointerEvents = 'none';
+
+/** 記録した枚数（＋15・−5など）を区画の位置に大きく表示し、その位置へ縮めて消す（動きは style.css の record-effect）。 */
+function showRecordEffect(latlng, delta) {
+	const kind = delta > 0 ? 'plus' : 'minus';
+	const text = `${delta > 0 ? '＋' : '−'}${Math.abs(delta)}`;
+	// スマホではポップアップの下に隠れて、区画の位置が画面の端や外になることが多い。丸は全体が見える位置に出し、
+	// そこから区画の位置（--dx, --dy だけ離れた点）へ向かって縮める
+	// （map.getSize() は、ヘッダの折り返しで地図の高さが変わる前の値のことがあるので、実際の大きさを見る）
+	const { clientWidth, clientHeight } = map.getContainer();
+	const margin = 75;
+	const point = map.latLngToContainerPoint(latlng);
+	const visiblePoint = L.point(
+		Math.max(margin, Math.min(point.x, clientWidth - margin)),
+		Math.max(margin, Math.min(point.y, clientHeight - margin - 15)),
+	);
+	const marker = L.marker(map.containerPointToLatLng(visiblePoint), {
+		pane: 'recordEffect',
+		interactive: false,
+		keyboard: false,
+		icon: L.divIcon({
+			className: '',
+			html: `<div class="record-effect ${kind}${text.length > 4 ? ' long' : ''}" style="--dx:${point.x - visiblePoint.x}px;--dy:${point.y - visiblePoint.y}px">${text}</div>`,
+			iconSize: [140, 140],
+			iconAnchor: [70, 70],
+		}),
+	}).addTo(map);
+	// animationend は画面が隠れると来ないことがあるため、時間で消す
+	setTimeout(() => marker.remove(), 500);
 }
 
 function confirmOverHouseholds(newTotal, numHouseholds) {
