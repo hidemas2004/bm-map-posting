@@ -461,9 +461,9 @@ body.list-page #header a#back-link {
 /* ---- ユーザー管理（users.html） ---- */
 /* ツールバーの[追加][CSVダウンロード]を右寄せでまとめる（件数は左） */
 .list-toolbar .toolbar-buttons { display: flex; gap: 8px; margin-left: auto; }
-/* user_id の列は adminNN が収まる幅に固定し（それより長いIDは折り返す）、その分を氏名の列に回す。
-   幅は余白を含まない中身の幅で指定する（全体の box-sizing: border-box のままだと余白の分だけ狭くなる） */
-.users-page .data-table .id-col { box-sizing: content-box; width: 4em; min-width: 4em; max-width: 4em; white-space: normal; word-break: break-all; }
+/* user_id の列は折り返さず、IDの長さぴったりの幅にする（width: 1px で最小幅まで縮める）。
+   端末のフォントによって文字幅が違うため、固定幅だと adminNN が折り返すことがある。余った幅は氏名の列に回る */
+.users-page .data-table .id-col { width: 1px; white-space: nowrap; }
 .users-page .data-table .center { text-align: center; }
 /* スマホで右端の[修正][削除]まで画面幅に収まるよう、余白を詰め、余った幅は氏名の列に回す（長ければ折り返す） */
 @media (max-width: 480px) {
@@ -472,7 +472,7 @@ body.list-page #header a#back-link {
   .users-page .data-table th, .users-page .data-table td { padding: 8px 4px; }
   .users-page .data-table th:first-child, .users-page .data-table td:first-child { padding-left: 8px; }
   .users-page .data-table td.name-col { white-space: normal; word-break: break-all; }
-  .users-page .data-table td:not(.name-col):not(.id-col):not(.empty-row) { width: 1px; }
+  .users-page .data-table td:not(.name-col):not(.empty-row) { width: 1px; }
   .users-page .data-table td.row-actions { padding-right: 6px; }
   .users-page .data-table td.row-actions > * { padding: 6px 7px; }
   .users-page .data-table td.row-actions > * + * { margin-left: 3px; }

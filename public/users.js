@@ -131,7 +131,9 @@ let editing = null;
 function openModal(u) {
 	editing = u;
 	document.getElementById('user-modal-title').textContent = u ? 'ユーザーを修正' : 'ユーザーを追加';
-	document.getElementById('user-id').value = u ? u.user_id : '（保存時に自動で割り当てます）';
+	// user_id は修正のときだけ表示する（追加では保存時に自動で割り当て、保存後に知らせる）
+	document.getElementById('user-id-field').style.display = u ? '' : 'none';
+	document.getElementById('user-id').value = u?.user_id ?? '';
 	document.getElementById('user-name').value = u?.name ?? '';
 	document.getElementById('user-role').value = u?.role ?? '一般';
 	document.getElementById('user-passphrase').value = '';
