@@ -9,6 +9,7 @@
     "test": "node --test scripts/lib/*.test.ts scripts/lib/*.test.mjs",
     "new-region": "node scripts/new-region.mjs",
     "fetch-boundary-data": "node scripts/fetch-boundary-data.mjs",
+    "add-municipality": "node scripts/add-municipality.mjs",
     "backfill-chome-area-id": "node scripts/backfill-chome-area-id.mjs",
     "disambiguate-town-names": "node scripts/disambiguate-town-names.mjs",
     "upload-polling-stations": "node scripts/upload-polling-stations.mjs",

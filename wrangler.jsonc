@@ -130,9 +130,12 @@
       "r2_buckets": [{ "binding": "PLANS", "bucket_name": "bm-posting-plans-14112-asahi" }],
       "vars": {
         "REGION_ID": "14112-asahi",
-        "REGION_DISPLAY_NAME": "横浜市旭区",
-        "MAP_CENTER_LAT": 35.476,
-        "MAP_CENTER_LNG": 139.5283,
+        // 旭区の地図に緑区を追加した（README「既存の地域に市区町村を追加する」）。地域IDは旭区のまま
+        "REGION_DISPLAY_NAME": "横浜市旭区・緑区",
+        "REGION_CITY_NAMES": ["横浜市旭区", "横浜市緑区"],
+        "SHORTCUT_NAME": "旭・緑",
+        "MAP_CENTER_LAT": 35.4909,
+        "MAP_CENTER_LNG": 139.532,
         "MAP_ZOOM": 13,
         "HAS_CHOME_BOUNDARY": true
       }

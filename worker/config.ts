@@ -17,6 +17,8 @@ const ASSIGNED_FILL_COLORS = [
 export interface ConfigEnv {
 	REGION_ID: string;
 	REGION_DISPLAY_NAME: string;
+	/** 1つの地図で複数の市区町村を扱う地域だけ指定する（住所検索に使う）。省略時は REGION_DISPLAY_NAME の1件 */
+	REGION_CITY_NAMES?: string[];
 	MAP_CENTER_LAT: number;
 	MAP_CENTER_LNG: number;
 	MAP_ZOOM: number;
@@ -43,6 +45,8 @@ const CHOME_BOUNDARY_WEIGHT = 1.75;
 
 // 対象地域表示名・地図初期中心座標・初期ズームレベル（地域ごとに異なる）
 const REGION_DISPLAY_NAME = ${JSON.stringify(env.REGION_DISPLAY_NAME)};
+// この地図に含まれる市区町村名（住所検索で補う名前）
+const REGION_CITY_NAMES = ${JSON.stringify(env.REGION_CITY_NAMES ?? [env.REGION_DISPLAY_NAME])};
 const MAP_INITIAL_CENTER = [${env.MAP_CENTER_LAT}, ${env.MAP_CENTER_LNG}];
 const MAP_INITIAL_ZOOM = ${env.MAP_ZOOM};
 
