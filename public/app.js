@@ -1865,13 +1865,21 @@ async function searchGsi(query) {
 		return features
 			.map((f) => ({ lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], title: f.properties.title }))
 			// 部分一致しなかった場合に返る「神奈川県横浜市旭区」のような地域全体を指す結果は除外する
-			.filter((r) => bounds.contains([r.lat, r.lng]) && !r.title.endsWith(REGION_DISPLAY_NAME));
+			.filter((r) => bounds.contains([r.lat, r.lng]) && !REGION_CITY_NAMES.some((name) => r.title.endsWith(name)));
 	};
 	// 地理院APIは「旭区役所」→「大阪市旭区」のように他地域も返すため範囲で絞り込む。市区名を省いた
-	// 住所（「鶴ケ峰1-4-12」等）は範囲内の結果が出ないことがあるので、地域名を前置して1回だけ再試行する。
+	// 住所（「鶴ケ峰1-4-12」等）は範囲内の結果が出ないことがあるので、市区町村名を前置して1回だけ再試行する
+	// （複数の市区町村を含む地域では、それぞれの名前で検索して結果を合わせる）。
 	let results = await fetchOnce(query);
-	if (results.length === 0 && !query.includes(REGION_DISPLAY_NAME)) {
-		results = await fetchOnce(`${REGION_DISPLAY_NAME}${query}`);
+	if (results.length === 0 && !REGION_CITY_NAMES.some((name) => query.includes(name))) {
+		results = (await Promise.all(REGION_CITY_NAMES.map((name) => fetchOnce(`${name}${query}`)))).flat();
+		if (REGION_CITY_NAMES.length > 1) {
+			// その町が無い方の名前を付けると「横浜市旭区中山1-1-1」→「中希望が丘」のように1文字だけ合う町が返るので、
+			// 町名の先頭2文字が合う結果があればそれだけにする
+			const head = normalizeQuery(query).slice(0, 2);
+			const matched = results.filter((r) => REGION_CITY_NAMES.some((name) => normalizeQuery(r.title.split(name)[1]).startsWith(head)));
+			if (matched.length > 0) results = matched;
+		}
 	}
 	return results.map((r) => ({
 		kind: '住所',

@@ -13,5 +13,11 @@
   "databaseId": "f39de2ec-9558-4d1c-8660-df34662f0634",
   "dbSeeded": true,
   "secretsSet": true,
-  "deployedUrl": "https://bm-map-posting-14112-asahi.blackdog-yokohama-japan.workers.dev"
+  "deployedUrl": "https://bm-map-posting-14112-asahi.blackdog-yokohama-japan.workers.dev",
+  "addedMunicipalities": [
+    {
+      "cityName": "横浜市緑区",
+      "cityCode": "14113"
+    }
+  ]
 }
