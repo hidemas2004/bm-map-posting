@@ -976,7 +976,7 @@ function buildPopupContent(row, layer) {
 			scheduleSaveTermCache();
 			layer.setPopupContent(buildPopupContent(data, layer));
 			layer.getPopup().update();
-			showRecordEffect(layer.getPopup().getLatLng(), delta);
+			showRecordEffect(layer.getPopup(), delta, Math.max(0, data.num_households - data.distributed_total));
 		};
 		submitButton.addEventListener('click', async () => {
 			// 二度押しで同じ枚数を続けて送らないよう、処理が終わるまで押せなくする
@@ -1240,33 +1240,42 @@ const recordEffectPane = map.createPane('recordEffect');
 recordEffectPane.style.zIndex = '710';
 recordEffectPane.style.pointerEvents = 'none';
 
-/** 記録した枚数（＋15・−5など）を区画の位置に大きく表示し、その位置へ縮めて消す（動きは style.css の record-effect）。 */
-function showRecordEffect(latlng, delta) {
+/**
+ * 記録した枚数（＋15・−5など）と残りの世帯数を、ポップアップに重ねて同じくらいの大きさの丸で表示し、
+ * 区画の位置へ縮めて消す（動きは style.css の record-effect）。
+ */
+function showRecordEffect(popup, delta, remaining) {
 	const kind = delta > 0 ? 'plus' : 'minus';
 	const text = `${delta > 0 ? '＋' : '−'}${Math.abs(delta)}`;
-	// スマホではポップアップの下に隠れて、区画の位置が画面の端や外になることが多い。丸は全体が見える位置に出し、
-	// そこから区画の位置（--dx, --dy だけ離れた点）へ向かって縮める
-	// （map.getSize() は、ヘッダの折り返しで地図の高さが変わる前の値のことがあるので、実際の大きさを見る）
-	const { clientWidth, clientHeight } = map.getContainer();
-	const margin = 75;
-	const point = map.latLngToContainerPoint(latlng);
-	const visiblePoint = L.point(
-		Math.max(margin, Math.min(point.x, clientWidth - margin)),
-		Math.max(margin, Math.min(point.y, clientHeight - margin - 15)),
+	// map.getSize() は、ヘッダの折り返しで地図の高さが変わる前の値のことがあるので、実際の大きさを見る
+	const mapRect = map.getContainer().getBoundingClientRect();
+	const popupRect = popup.getElement().querySelector('.leaflet-popup-content-wrapper').getBoundingClientRect();
+	// 丸の中心はポップアップの中心。大きさはポップアップの長い方の辺に合わせ、地図からはみ出す場合は地図に収める
+	const size = Math.round(
+		Math.min(Math.max(popupRect.width, popupRect.height), mapRect.width - 20, mapRect.height - 20),
 	);
-	const marker = L.marker(map.containerPointToLatLng(visiblePoint), {
+	const center = L.point(
+		popupRect.left + popupRect.width / 2 - mapRect.left,
+		popupRect.top + popupRect.height / 2 - mapRect.top,
+	);
+	// 縮める先（区画の位置）は、丸の中心から --dx, --dy だけ離れた点
+	const target = map.latLngToContainerPoint(popup.getLatLng());
+	const marker = L.marker(map.containerPointToLatLng(center), {
 		pane: 'recordEffect',
 		interactive: false,
 		keyboard: false,
 		icon: L.divIcon({
 			className: '',
-			html: `<div class="record-effect ${kind}${text.length > 4 ? ' long' : ''}" style="--dx:${point.x - visiblePoint.x}px;--dy:${point.y - visiblePoint.y}px">${text}</div>`,
-			iconSize: [140, 140],
-			iconAnchor: [70, 70],
+			html:
+				`<div class="record-effect ${kind}${text.length > 4 ? ' long' : ''}" style="--size:${size}px;--dx:${target.x - center.x}px;--dy:${target.y - center.y}px">` +
+				`<span class="delta">${text}</span>` +
+				`<span class="remaining">残り${remaining.toLocaleString('ja-JP')}世帯</span></div>`,
+			iconSize: [size, size],
+			iconAnchor: [size / 2, size / 2],
 		}),
 	}).addTo(map);
-	// animationend は画面が隠れると来ないことがあるため、時間で消す
-	setTimeout(() => marker.remove(), 500);
+	// animationend は画面が隠れると来ないことがあるため、時間で消す（style.css のアニメーションの長さと合わせる）
+	setTimeout(() => marker.remove(), 1100);
 }
 
 function confirmOverHouseholds(newTotal, numHouseholds) {
