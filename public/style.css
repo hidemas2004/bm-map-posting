@@ -327,19 +327,29 @@ body.list-page #header a#back-link {
   100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
 }
 
-/* 記録した枚数の表示（app.js の showRecordEffect。0.5秒で消す）。数字を読めるよう、はじめは大きさを保ってから縮める */
+/* 記録した枚数と残り世帯数の表示（app.js の showRecordEffect。計1.1秒で消す）。
+   はじめの0.8秒はポップアップの中心で見せ（出た直後に左右に揺らす）、残り0.3秒で区画の位置へ縮める。大きさ（--size）はポップアップに合わせる */
 .record-effect {
-  width: 140px; height: 140px; border-radius: 50%; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 48px; font-weight: 800; line-height: 1; white-space: nowrap;
+  width: var(--size); height: var(--size); border-radius: 50%; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--size) * 0.06);
+  font-weight: 800; line-height: 1; white-space: nowrap;
   color: #fff;
-  animation: record-effect-shrink 0.5s ease-in forwards;
+  animation: record-effect-shrink 1.1s linear forwards;
 }
-.record-effect.long { font-size: 34px; }
+.record-effect .delta { font-size: calc(var(--size) * 0.3); }
+.record-effect.long .delta { font-size: calc(var(--size) * 0.22); }
+.record-effect .remaining { font-size: calc(var(--size) * 0.1); }
 .record-effect.plus { background: rgba(37,99,235,0.8); }
 .record-effect.minus { background: rgba(220,38,38,0.8); }
 @keyframes record-effect-shrink {
-  0%, 40% { transform: translate(0, 0) scale(1); opacity: 1; }
+  0% { transform: translate(0, 0) scale(1); }
+  5.5% { transform: translate(-12px, 0) scale(1); }
+  13% { transform: translate(11px, 0) scale(1); }
+  20% { transform: translate(-8px, 0) scale(1); }
+  27% { transform: translate(5px, 0) scale(1); }
+  34% { transform: translate(-2px, 0) scale(1); }
+  38% { transform: translate(0, 0) scale(1); }
+  73% { transform: translate(0, 0) scale(1); opacity: 1; animation-timing-function: ease-in; }
   100% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(0); opacity: 0.4; }
 }
 @keyframes record-effect-fade {
