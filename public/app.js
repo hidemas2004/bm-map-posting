@@ -885,8 +885,13 @@ function buildPopupContent(row, layer) {
 		<div class="rate-bar-outer"><div class="rate-bar-inner" style="width:${areaBarWidth}%"></div></div>
 		<div class="row"><span>区画累計配布:</span><span>${row.distributed_total.toLocaleString('ja-JP')}世帯(${rateDisplay}%)</span></div>
 		<div class="rate-bar-outer"><div class="rate-bar-inner" style="width:${barWidth}%"></div></div>
-		<div class="row"><span>最終更新:</span><span>${row.last_updated_at ? new Date(row.last_updated_at).toLocaleString('ja-JP') : '未記録'}</span></div>
+		<div class="assignee-row">
+			<span>最終更新: ${row.last_updated_at ? new Date(row.last_updated_at).toLocaleString('ja-JP') : '未記録'}</span>
+			${isZeroHousehold ? '' : '<button type="button" data-action="show-history">履歴</button>'}
+		</div>
 	`;
+
+	container.querySelector('[data-action="show-history"]')?.addEventListener('click', () => openAreaHistory(row));
 
 	if (canRecordDistribution) {
 		const form = document.createElement('div');
@@ -905,7 +910,6 @@ function buildPopupContent(row, layer) {
 				<button type="button" class="round clear" data-action="clear-delta">クリア</button>
 			</div>
 			<span class="hint">※ −にすると減算されます</span>
-			<p class="recorded-by">記録者: ${session.user.name}（ログイン中ユーザー）</p>
 			<p class="error" data-role="record-error"></p>
 			<div class="actions">
 				<button type="button" data-action="cancel-record">キャンセル</button>
@@ -1304,6 +1308,73 @@ function askTakeOverAssignee(assigneeName) {
 		}
 	});
 }
+
+// ---- 区画の更新履歴（ポップアップの「履歴」） ----
+
+const areaHistoryModal = document.getElementById('area-history-modal');
+let areaHistorySeq = 0;
+
+/** UTCのISO日時を、日本時間の「yy-mm-dd」「hh:mm:ss」に分ける */
+function toJstDateTime(iso) {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return { date: '-', time: '-' };
+	const s = new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString();
+	return { date: s.slice(2, 10), time: s.slice(11, 19) };
+}
+
+function buildAreaHistoryRow(h) {
+	const tr = document.createElement('tr');
+	const addCell = (text, className = '') => {
+		const td = document.createElement('td');
+		td.textContent = text;
+		td.className = className;
+		tr.appendChild(td);
+	};
+	const { date, time } = toJstDateTime(h.updated_at);
+	addCell(date);
+	addCell(time);
+	addCell(h.user_name, 'wrap');
+	if (h.kind === 'record') {
+		addCell(h.delta > 0 ? `+${h.delta}` : String(h.delta), h.delta > 0 ? 'delta-plus' : 'delta-minus');
+	} else {
+		const suffix = h.via === 'area_manager' ? '（エリア担当の設定）' : '';
+		addCell(`担当: ${h.old_assignee_name || '未担当'} → ${h.new_assignee_name || '未担当'}${suffix}`, 'wrap');
+	}
+	return tr;
+}
+
+async function openAreaHistory(row) {
+	// 応答待ちの間に別の区画の履歴を開いた場合、古い応答は捨てる
+	const seq = ++areaHistorySeq;
+	const tbody = document.getElementById('area-history-tbody');
+	const showMessage = (text) => {
+		tbody.innerHTML = '<tr><td colspan="4" class="empty-row"></td></tr>';
+		tbody.querySelector('td').textContent = text;
+	};
+	document.getElementById('area-history-title').textContent = `${areaTitle(row)} 履歴`;
+	showMessage('読み込み中…');
+	areaHistoryModal.classList.add('show');
+	areaHistoryModal.querySelector('.history-table-wrap').scrollTo(0, 0);
+
+	const params = new URLSearchParams({ term_id: state.currentTermId, area_id: row.area_id });
+	const res = await apiFetch(`/api/area-history?${params}`);
+	const data = await res.json();
+	if (seq !== areaHistorySeq) return;
+	if (!res.ok) {
+		showMessage(data.error ?? '履歴の取得に失敗しました');
+		return;
+	}
+	if (data.length === 0) {
+		showMessage('履歴がありません');
+		return;
+	}
+	tbody.replaceChildren(...data.map(buildAreaHistoryRow));
+}
+
+document.getElementById('area-history-close').addEventListener('click', () => areaHistoryModal.classList.remove('show'));
+areaHistoryModal.addEventListener('click', (e) => {
+	if (e.target === areaHistoryModal) areaHistoryModal.classList.remove('show');
+});
 
 // ---- ターム管理 ----
 

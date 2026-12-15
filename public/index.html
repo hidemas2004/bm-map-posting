@@ -92,6 +92,25 @@
   </div>
 </div>
 
+<!-- 区画のポップアップの「履歴」。実績の記録と区画担当の変更を新しい順に表示する -->
+<div id="area-history-modal" class="modal-overlay">
+  <div class="modal-panel modal-panel-wide" role="dialog" aria-modal="true" aria-labelledby="area-history-title">
+    <div class="title" id="area-history-title"></div>
+    <div class="data-table-wrap history-table-wrap">
+      <table class="data-table area-history-table">
+        <thead>
+          <tr><th>日付</th><th>時刻</th><th>更新者</th><th>更新枚数・担当</th></tr>
+        </thead>
+        <tbody id="area-history-tbody"></tbody>
+      </table>
+    </div>
+    <p class="hint">区画担当の変更は、この機能の追加（バージョン4.0）より後のものだけ表示されます。</p>
+    <div class="actions">
+      <button type="button" id="area-history-close" class="button-secondary">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <div id="track-query-modal" class="modal-overlay">
   <div class="modal-panel">
     <div class="title">軌跡照会</div>

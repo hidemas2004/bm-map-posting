@@ -61,3 +61,23 @@ export async function exportActivityLogCsv(env: ActivityLogEnv, termId: string |
 	);
 	return csvResponse(csv, 'activity_log.csv');
 }
+
+/**
+ * 1区画の更新履歴（区画のポップアップの「履歴」）。実績の増減（activity_log）と区画担当の変更（assignee_log）を
+ * 合わせて新しい順に返す。「変更して記録」は両方が同じ時刻になるので、担当変更→実績の順に行われたものとして、
+ * 新しい順では実績を先にする。
+ */
+export async function listAreaHistory(env: ActivityLogEnv, termId: string, areaId: string): Promise<Response> {
+	const { results } = await env.DB.prepare(
+		`SELECT 'record' AS kind, log_id, updated_at, user_name, delta,
+			NULL AS old_assignee_name, NULL AS new_assignee_name, NULL AS via
+		 FROM activity_log WHERE term_id = ?1 AND area_id = ?2
+		 UNION ALL
+		 SELECT 'assignee' AS kind, log_id, updated_at, user_name, NULL, old_assignee_name, new_assignee_name, via
+		 FROM assignee_log WHERE term_id = ?1 AND area_id = ?2
+		 ORDER BY updated_at DESC, kind DESC, log_id DESC`,
+	)
+		.bind(termId, areaId)
+		.all();
+	return Response.json(results);
+}

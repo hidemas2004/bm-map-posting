@@ -4,6 +4,7 @@
 CREATE INDEX tmp_term_data_area ON term_data (area_id);
 CREATE INDEX tmp_activity_log_area ON activity_log (area_id);
 DELETE FROM activity_log WHERE substr(area_id, 1, 5) = '14113';
+DELETE FROM assignee_log WHERE substr(area_id, 1, 5) = '14113';
 DELETE FROM term_data WHERE substr(area_id, 1, 5) = '14113';
 DELETE FROM areas WHERE substr(area_id, 1, 5) = '14113';
 DROP INDEX tmp_term_data_area;
