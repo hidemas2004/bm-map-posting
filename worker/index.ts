@@ -3,7 +3,7 @@ import { createUser, deleteUser, exportUsersCsv, importUsers, listActiveUsers, l
 import { exportAreasCsv, importAreas, listAreas, listAreasWithCurrentTerm, type AreasEnv } from './areas';
 import { createNewTerm, getTermData, getTermDataChanges, listTerms, type TermsEnv } from './terms';
 import { recordDistribution, setAreaManager, setAssignee, type RecordsEnv } from './records';
-import { exportActivityLogCsv, listActivityLog, type ActivityLogEnv } from './activity_log';
+import { exportActivityLogCsv, listActivityLog, listAreaHistory, type ActivityLogEnv } from './activity_log';
 import { deleteTerm, type ResetEnv } from './reset';
 import { importPollingStations, listPollingStations, type PollingStationsEnv } from './polling_stations';
 import { createComment, deleteComment, listComments, updateComment, type CommentsEnv } from './comments';
@@ -122,6 +122,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
 			}
 			if (url.pathname === '/api/activity-log/export' && request.method === 'GET') {
 				return exportActivityLogCsv(env, url.searchParams.get('term_id'));
+			}
+			if (url.pathname === '/api/area-history' && request.method === 'GET') {
+				const termId = url.searchParams.get('term_id');
+				const areaId = url.searchParams.get('area_id');
+				if (!termId || !areaId) {
+					return Response.json({ error: 'term_id, area_id を指定してください' }, { status: 400 });
+				}
+				return listAreaHistory(env, termId, areaId);
 			}
 			if (url.pathname === '/api/assignee-summary' && request.method === 'GET') {
 				const admin = await requireAdmin(request, env);

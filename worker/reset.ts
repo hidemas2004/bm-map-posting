@@ -5,7 +5,7 @@ export interface ResetEnv {
 /**
  * 指定タームを削除する（管理者のみ呼び出し想定）。動作検証のためのリセット機能として、
  * 関連データを中途半端に残さずすべて初期化する:
- *   - activity_log（配布履歴）・term_data（エリア担当・区画担当・配布実績）: 該当タームの行を削除。
+ *   - activity_log（配布履歴）・assignee_log（区画担当の変更履歴）・term_data（エリア担当・区画担当・配布実績）: 該当タームの行を削除。
  *     エリア担当はターム単位の情報（term_data側。migrations/0012_term_area_manager.sql）なので、
  *     他タームのエリア担当には影響しない
  *   - gps_track_points・gps_tracks（軌跡記録）: 該当タームに紐づく行を削除。タームが通常
@@ -23,6 +23,7 @@ export async function deleteTerm(env: ResetEnv, termId: string): Promise<Respons
 		env.DB.prepare('DELETE FROM gps_track_points WHERE track_id IN (SELECT track_id FROM gps_tracks WHERE term_id = ?)').bind(termId),
 		env.DB.prepare('DELETE FROM gps_tracks WHERE term_id = ?').bind(termId),
 		env.DB.prepare('DELETE FROM activity_log WHERE term_id = ?').bind(termId),
+		env.DB.prepare('DELETE FROM assignee_log WHERE term_id = ?').bind(termId),
 		env.DB.prepare('DELETE FROM term_data WHERE term_id = ?').bind(termId),
 		env.DB.prepare('DELETE FROM terms WHERE term_id = ?').bind(termId),
 	]);

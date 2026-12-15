@@ -267,7 +267,6 @@ body.list-page #header a#back-link {
 .popup-content .sign-toggle button { width: 32px; height: 42px; border: none; background: #fff; color: #6b7280; font-size: 18px; }
 .popup-content .sign-toggle button[data-sign="1"][aria-pressed="true"] { background: #2563eb; color: #fff; }
 .popup-content .sign-toggle button[data-sign="-1"][aria-pressed="true"] { background: #dc2626; color: #fff; }
-.popup-content .recorded-by { font-size: 11px; color: #6b7280; }
 .popup-content .error { color: #dc2626; font-size: 12px; }
 .popup-content .conflict-banner { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; border-radius: 4px; padding: 6px 8px; margin: 4px 0 8px; font-size: 12px; line-height: 1.5; }
 .popup-content .assignee-edit select { width: 100%; padding: 6px; margin: 6px 0; }
@@ -490,6 +489,10 @@ body.list-page #header a#back-link {
 /* 履歴のダイアログ。表は見出し行と先頭列（日付）を固定して縦横にスクロールする */
 .modal-panel.modal-panel-wide { width: min(640px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
 .history-table-wrap { flex: 1 1 auto; min-height: 0; max-height: none; box-shadow: none; border: 1px solid #e5e7eb; }
+/* 区画の履歴（地図のポップアップの「履歴」）。スマホ幅で横にはみ出さないよう、余白を詰めて名前・担当は折り返す */
+.area-history-table { width: 100%; }
+.area-history-table th, .area-history-table td { padding: 7px 6px; }
+.data-table.area-history-table td.wrap { white-space: normal; overflow-wrap: anywhere; }
 .data-table td.kind-in { color: #2563eb; }
 .data-table td.kind-out { color: #dc2626; }
 .data-table td.memo { white-space: normal; min-width: 16em; max-width: 24em; }

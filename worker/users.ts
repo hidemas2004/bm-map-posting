@@ -210,6 +210,7 @@ const USER_REFERENCES: { label: string; sql: string }[] = [
 	{ label: 'エリア担当', sql: 'SELECT 1 FROM term_data WHERE area_manager_id = ?1 LIMIT 1' },
 	{ label: 'エリア担当', sql: 'SELECT 1 FROM areas WHERE area_manager_id = ?1 LIMIT 1' },
 	{ label: '配布の記録', sql: 'SELECT 1 FROM activity_log WHERE user_id = ?1 LIMIT 1' },
+	{ label: '担当の変更の記録', sql: 'SELECT 1 FROM assignee_log WHERE user_id = ?1 LIMIT 1' },
 	{ label: '軌跡の記録', sql: 'SELECT 1 FROM gps_tracks WHERE user_id = ?1 LIMIT 1' },
 	{ label: 'ビラの入出庫の記録', sql: 'SELECT 1 FROM flyer_transactions WHERE user_id = ?1 LIMIT 1' },
 	{ label: '倉庫の更新記録', sql: 'SELECT 1 FROM flyer_warehouses WHERE updated_by_id = ?1 LIMIT 1' },

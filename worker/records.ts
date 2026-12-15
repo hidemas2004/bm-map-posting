@@ -17,6 +17,29 @@ export const TERM_DATA_COLUMNS = `areas.area_id, areas.city, areas.ward, areas.t
 /** 指定タームの次の変更番号（UPDATE の SET 句で使う副問い合わせ。1文の中では1回だけ評価される）。 */
 const NEXT_REV = '(SELECT COALESCE(MAX(rev), 0) + 1 FROM term_data WHERE term_id = ?)';
 
+/**
+ * 区画担当の変更履歴（assignee_log。migrations/0019_assignee_log.sql）を追加する INSERT 文。
+ * 変更前の担当者名を term_data から取るので、必ず UPDATE と同じ batch の中で UPDATE の直前に実行すること。
+ * where には UPDATE と同じ条件を渡す（競合などで UPDATE が行われないときに履歴だけが残らないようにするため）。
+ * 担当が実際に変わる区画だけを記録する。
+ */
+function assigneeLogStatement(
+	env: RecordsEnv,
+	user: SessionUser,
+	now: string,
+	via: 'assignee' | 'record' | 'area_manager',
+	newAssignee: { id: string | null; name: string },
+	where: string,
+	whereParams: unknown[],
+): D1PreparedStatement {
+	return env.DB.prepare(
+		`INSERT INTO assignee_log (term_id, area_id, updated_at, user_id, user_name, old_assignee_name, new_assignee_name, via)
+		 SELECT term_id, area_id, ?, ?, ?, COALESCE(assignee_name, ''), ?, ?
+		 FROM term_data
+		 WHERE ${where} AND assignee_id IS NOT ?`,
+	).bind(now, user.user_id, user.name, newAssignee.name, via, ...whereParams, newAssignee.id);
+}
+
 async function selectRow(env: RecordsEnv, termId: number, areaId: string): Promise<Record<string, unknown> | null> {
 	return env.DB.prepare(
 		`SELECT ${TERM_DATA_COLUMNS}
@@ -161,7 +184,22 @@ export async function recordDistribution(request: Request, env: RecordsEnv, user
 	// 他の人が更新した場合や、区画担当が外された場合に書き込まない）。
 	// 履歴は UPDATE が実際に行われた場合だけ追加する（同じ時刻・同じ累計に更新された行が
 	// 存在することを条件にする）。
-	const [updateResult] = await env.DB.batch([
+	// 担当も変える場合は、その履歴（assignee_log）も同じ batch で UPDATE の直前に追加する。
+	const assigneeLogs = newAssignee
+		? [
+				assigneeLogStatement(
+					env,
+					user,
+					now,
+					'record',
+					{ id: newAssignee.user_id, name: newAssignee.name },
+					'id = ? AND rev = ? AND assignee_id IS NOT NULL',
+					[row.id, expectedRev],
+				),
+			]
+		: [];
+	const results = await env.DB.batch([
+		...assigneeLogs,
 		env.DB.prepare(
 			`UPDATE term_data SET distributed_total = ?, distribution_rate = ?, last_updated_at = ?,
 				assignee_id = COALESCE(?, assignee_id), assignee_name = COALESCE(?, assignee_name),
@@ -185,6 +223,7 @@ export async function recordDistribution(request: Request, env: RecordsEnv, user
 		).bind(termId, areaId, now, user.user_id, user.name, delta, row.id, now, newTotal),
 	]);
 
+	const updateResult = results[assigneeLogs.length];
 	if (updateResult.meta.changes === 0) {
 		const latest = await selectRow(env, termId, areaId);
 		if (latest && latest.rev !== expectedRev) {
@@ -248,12 +287,23 @@ export async function setAssignee(request: Request, env: RecordsEnv, user: Sessi
 	// 実績が1以上の区画は区画担当を未担当にできない（実績を0に戻してからなら可）。
 	// 判定と更新の間に実績が記録されても不変条件が崩れないよう、UPDATEの条件に含める。
 	// あわせて変更番号が読んだときのままであることを条件にする（楽観的排他制御）。
-	const result = await env.DB.prepare(
-		`UPDATE term_data SET assignee_id = ?, assignee_name = ?, rev = ${NEXT_REV}, updated_by_name = ?
-		 WHERE term_id = ? AND area_id = ? AND rev = ? AND (? IS NOT NULL OR distributed_total = 0)`,
-	)
-		.bind(assigneeId, assigneeName, termId, user.name, termId, areaId, expectedRev, assigneeId)
-		.run();
+	const UPDATABLE = 'term_id = ? AND area_id = ? AND rev = ? AND (? IS NOT NULL OR distributed_total = 0)';
+	const updatableParams = [termId, areaId, expectedRev, assigneeId];
+	const [, result] = await env.DB.batch([
+		assigneeLogStatement(
+			env,
+			user,
+			new Date().toISOString(),
+			'assignee',
+			{ id: assigneeId, name: assigneeName },
+			UPDATABLE,
+			updatableParams,
+		),
+		env.DB.prepare(
+			`UPDATE term_data SET assignee_id = ?, assignee_name = ?, rev = ${NEXT_REV}, updated_by_name = ?
+			 WHERE ${UPDATABLE}`,
+		).bind(assigneeId, assigneeName, termId, user.name, ...updatableParams),
+	]);
 
 	if (result.meta.changes === 0) {
 		const latest = await selectRow(env, termId, areaId);
@@ -338,19 +388,29 @@ export async function setAreaManager(request: Request, env: RecordsEnv, user: Se
 		guardRev = before?.max_rev ?? 0;
 	}
 
-	const result = await env.DB.prepare(
-		`UPDATE term_data SET
-			area_manager_id = ?,
-			area_manager_name = ?,
-			assignee_id = CASE WHEN distributed_total = 0 AND area_id IN (${AREA_ROWS} AND num_households > 0) THEN ? ELSE assignee_id END,
-			assignee_name = CASE WHEN distributed_total = 0 AND area_id IN (${AREA_ROWS} AND num_households > 0) THEN ? ELSE assignee_name END,
-			rev = ${NEXT_REV},
-			updated_by_name = ?
-		 WHERE term_id = ?
-		   AND area_id IN (${AREA_ROWS})
-		   AND ${AREA_MAX_REV} = ?`,
-	)
-		.bind(
+	// 区画担当が置き換わる区画（実績0・世帯数>0で、担当が実際に変わるもの）だけ、変更履歴を残す
+	const [, result] = await env.DB.batch([
+		assigneeLogStatement(
+			env,
+			user,
+			new Date().toISOString(),
+			'area_manager',
+			{ id: areaManagerId, name: areaManagerName },
+			`term_id = ? AND distributed_total = 0 AND area_id IN (${AREA_ROWS} AND num_households > 0) AND ${AREA_MAX_REV} = ?`,
+			[termId, area.chome_area_id, termId, area.chome_area_id, guardRev],
+		),
+		env.DB.prepare(
+			`UPDATE term_data SET
+				area_manager_id = ?,
+				area_manager_name = ?,
+				assignee_id = CASE WHEN distributed_total = 0 AND area_id IN (${AREA_ROWS} AND num_households > 0) THEN ? ELSE assignee_id END,
+				assignee_name = CASE WHEN distributed_total = 0 AND area_id IN (${AREA_ROWS} AND num_households > 0) THEN ? ELSE assignee_name END,
+				rev = ${NEXT_REV},
+				updated_by_name = ?
+			 WHERE term_id = ?
+			   AND area_id IN (${AREA_ROWS})
+			   AND ${AREA_MAX_REV} = ?`,
+		).bind(
 			areaManagerId,
 			areaManagerName,
 			area.chome_area_id,
@@ -364,8 +424,8 @@ export async function setAreaManager(request: Request, env: RecordsEnv, user: Se
 			termId,
 			area.chome_area_id,
 			guardRev,
-		)
-		.run();
+		),
+	]);
 
 	const rows = (await selectChomeAreaRows(env, termId, area.chome_area_id)) as { rev: number; updated_by_name: string }[];
 	if (result.meta.changes === 0) {
