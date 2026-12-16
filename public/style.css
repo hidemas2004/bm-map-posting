@@ -232,13 +232,18 @@ body.list-page #header a#back-link {
 .import-section .import-warnings { color: #b45309; font-size: 13px; margin: 4px 0 0; padding-left: 18px; }
 
 /* 地図のポップアップ共通の×ボタン。Leaflet標準（24px角・文字16px）はスマホで押しにくいので大きくする。
-   これ以上大きくすると、区画のポップアップの「変更する」（上端から約38px）に重なる。 */
+   これ以上大きくすると、区画のポップアップの「変更」（上端から約38px）に重なる。 */
 .leaflet-container a.leaflet-popup-close-button { width: 36px; height: 36px; font-size: 24px; line-height: 36px; }
 .popup-content { font-size: 13px; min-width: 220px; }
 .popup-content .title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
 .popup-content .row { display: flex; justify-content: space-between; margin: 4px 0; }
 .popup-content .assignee-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0; }
-.popup-content .assignee-row button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
+/* [変更][履歴] は同じ大きさにする。左の文字が長くても縮んだり折り返したりしないよう固定する */
+.popup-content .assignee-row button {
+  box-sizing: border-box; flex: none; min-width: 44px; height: 24px; margin: 0; padding: 0 8px;
+  font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.popup-content .assignee-row > button { margin-left: 6px; }
 .popup-content .assignee-actions { display: inline-flex; gap: 4px; flex-shrink: 0; margin-left: 6px; }
 .popup-content .zero-household-note {
   background: #f3f4f6; color: #4b5563; font-size: 12px; padding: 6px 8px; border-radius: 6px; margin: 4px 0;

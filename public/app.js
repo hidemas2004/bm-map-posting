@@ -850,7 +850,7 @@ function buildPopupContent(row, layer) {
 	const canEditAreaManager = !state.viewOnly && !isZeroHousehold;
 	const canEditAssignee = !state.viewOnly && !isZeroHousehold;
 	const canRecordDistribution = !state.viewOnly && !isZeroHousehold && !isNonTarget;
-	// 「自分が担当する」: ドロップダウンを開かずにワンタップで自分を区画担当にする（すでに自分なら出さない）
+	// 「自分が担当」: ドロップダウンを開かずにワンタップで自分を区画担当にする（すでに自分なら出さない）
 	const canAssignSelf = canEditAssignee && row.assignee_id !== session.user.user_id;
 
 	const areaHouseholds = areaHouseholdsFor(row);
@@ -865,7 +865,7 @@ function buildPopupContent(row, layer) {
 		<div class="title">${areaTitle(row)}</div>
 		<div class="assignee-row">
 			<span>エリア担当: ${row.area_manager_name || '未設定'}</span>
-			${canEditAreaManager ? '<button type="button" data-action="edit-area-manager">変更する</button>' : ''}
+			${canEditAreaManager ? '<button type="button" data-action="edit-area-manager">変更</button>' : ''}
 		</div>
 		${!isZeroHousehold && isNonTarget ? '<p class="zero-household-note">区画担当が未設定のため、配布記録の対象外です。区画担当を設定すると記録できます。</p>' : ''}
 		<div class="assignee-row">
@@ -873,8 +873,8 @@ function buildPopupContent(row, layer) {
 			${
 				canEditAssignee
 					? `<span class="assignee-actions">${
-							canAssignSelf ? '<button type="button" data-action="assign-self">自分が担当する</button>' : ''
-						}<button type="button" data-action="edit-assignee">変更する</button></span>`
+							canAssignSelf ? '<button type="button" data-action="assign-self">自分が担当</button>' : ''
+						}<button type="button" data-action="edit-assignee">変更</button></span>`
 					: ''
 			}
 		</div>
