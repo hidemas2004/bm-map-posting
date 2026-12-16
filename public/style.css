@@ -237,6 +237,7 @@ body.list-page #header a#back-link {
 .popup-content { font-size: 13px; min-width: 220px; }
 .popup-content .title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
 .popup-content .row { display: flex; justify-content: space-between; margin: 4px 0; }
+.popup-content .remaining-row { flex-wrap: wrap; gap: 0 10px; }
 .popup-content .assignee-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0; }
 /* [変更][履歴] は同じ大きさにする。左の文字が長くても縮んだり折り返したりしないよう固定する */
 .popup-content .assignee-row button {

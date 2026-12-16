@@ -858,6 +858,10 @@ function buildPopupContent(row, layer) {
 	const areaRateDisplay = (areaHouseholds > 0 ? (areaDistributed / areaHouseholds) * 100 : 0).toFixed(1);
 	const areaBarWidth = Math.min(Number(areaRateDisplay), 100);
 
+	// 残りは「世帯数 − 累計配布」。世帯数を超えて配った場合は0とする
+	const areaRemaining = Math.max(0, areaHouseholds - areaDistributed);
+	const remaining = Math.max(0, row.num_households - row.distributed_total);
+
 	const rateDisplay = row.distribution_rate.toFixed(1);
 	const barWidth = Math.min(row.distribution_rate, 100);
 
@@ -881,10 +885,11 @@ function buildPopupContent(row, layer) {
 		${isZeroHousehold ? '<p class="zero-household-note">世帯数が0のため、エリア担当設定・担当者設定・配布記録の対象外です。</p>' : ''}
 		<div class="row"><span>エリア世帯数:</span><span>${areaHouseholds.toLocaleString('ja-JP')} 世帯</span></div>
 		<div class="row"><span>区画世帯数:</span><span>${row.num_households.toLocaleString('ja-JP')} 世帯</span></div>
-		<div class="row"><span>エリア累計配布:</span><span>${areaDistributed.toLocaleString('ja-JP')}世帯(${areaRateDisplay}%)</span></div>
+		<div class="row"><span>エリア累計配布:</span><span><b>${areaDistributed.toLocaleString('ja-JP')}</b>世帯(${areaRateDisplay}%)</span></div>
 		<div class="rate-bar-outer"><div class="rate-bar-inner" style="width:${areaBarWidth}%"></div></div>
-		<div class="row"><span>区画累計配布:</span><span>${row.distributed_total.toLocaleString('ja-JP')}世帯(${rateDisplay}%)</span></div>
+		<div class="row"><span>区画累計配布:</span><span><b>${row.distributed_total.toLocaleString('ja-JP')}</b>世帯(${rateDisplay}%)</span></div>
 		<div class="rate-bar-outer"><div class="rate-bar-inner" style="width:${barWidth}%"></div></div>
+		<div class="row remaining-row"><span>エリア残: <b>${areaRemaining.toLocaleString('ja-JP')}</b>世帯</span><span>区画残: <b>${remaining.toLocaleString('ja-JP')}</b>世帯</span></div>
 		<div class="assignee-row">
 			<span>最終更新: ${row.last_updated_at ? new Date(row.last_updated_at).toLocaleString('ja-JP') : '未記録'}</span>
 			${isZeroHousehold ? '' : '<button type="button" data-action="show-history">履歴</button>'}
