@@ -322,8 +322,6 @@ function dayKind(date) {
 	return wd === 6 ? 'saturday' : 'weekday';
 }
 
-/** 棒の色（平日は紺、土曜は青、日曜・祝日は赤） */
-const BAR_COLORS = { weekday: '#1e3a8a', saturday: '#3b82f6', holiday: '#ef4444' };
 /** 日付の文字の色 */
 const LABEL_COLORS = { weekday: '#374151', saturday: '#2563eb', holiday: '#dc2626' };
 
@@ -348,16 +346,24 @@ function svgEl(name, attrs, text) {
 	return el;
 }
 
-/** 軸の目盛り（0〜max を4等分。キリのよい数に切り上げず、max そのものを上端にする） */
+/** 軸の上端（100単位に切り上げる。521なら600） */
+function axisMax(value) {
+	return Math.max(100, Math.ceil(value / 100) * 100);
+}
+
+/** 軸の目盛り（0〜max。max は100の倍数。割り切れる3〜6等分にし、なければ4等分） */
 function axisTicks(max) {
+	const hundreds = max / 100;
+	const n = [5, 4, 6, 3].find((k) => hundreds % k === 0) ?? 4;
 	const ticks = [];
-	for (let i = 0; i <= 4; i++) ticks.push(Math.round((max * i) / 4));
+	for (let i = 0; i <= n; i++) ticks.push(Math.round((max * i) / n));
 	return [...new Set(ticks)];
 }
 
 /**
  * 日別の棒（左軸: 1日の枚数。上端はその人の一日最大値）と累積の折れ線（右軸: 上端は予定枚数。
- * 累積が予定を超えたら累積の最大値）の複合グラフを描く。差し引きマイナスの日があるときだけ
+ * 累積が予定を超えたら累積の最大値）の複合グラフを描く。上端はどちらも100単位に切り上げ、予定枚数は
+ * 点線で示す。差し引きマイナスの日があるときだけ
  * 左軸の下限を負にし、右軸もゼロの高さをそろえる。
  * 左軸・右軸は別のSVGにして常に表示し、間のグラフ本体だけを横にスクロールする
  */
@@ -366,17 +372,24 @@ function drawChart(wrap, dates, totals, plannedTotal) {
 	const cumulative = [];
 	let sum = 0;
 	for (const v of values) cumulative.push((sum += v));
-	const leftMax = Math.max(1, ...values);
-	const leftMin = Math.min(0, ...values);
-	const rightMax = Math.max(1, plannedTotal, ...cumulative);
+	const leftMax = axisMax(Math.max(...values));
+	const leftMin = Math.min(0, Math.floor(Math.min(...values) / 100) * 100);
+	const rightMax = axisMax(Math.max(plannedTotal, ...cumulative));
 	const negRatio = -leftMin / leftMax; // ゼロより下の部分の高さ（上側に対する比）
 	const rightMin = Math.min(-rightMax * negRatio, ...cumulative);
 
 	const axisLW = 46; // 左軸の幅
 	const axisRW = 52; // 右軸の幅
 	const padT = 34; // 棒の上の枚数（縦書き）が入る高さ
-	const plotH = 240;
 	const padB = 54; // 日付（縦書き）が入る高さ
+	// スマホを横にしたときなど画面の高さが低いときは、ダイアログが画面に収まるようグラフを低くする
+	const panel = wrap.closest('.modal-panel');
+	const panelStyle = getComputedStyle(panel);
+	const otherH =
+		panel.clientHeight - wrap.offsetHeight - parseFloat(panelStyle.paddingTop) - parseFloat(panelStyle.paddingBottom);
+	const availH = Math.floor(parseFloat(panelStyle.maxHeight) - otherH - parseFloat(panelStyle.paddingTop) - parseFloat(panelStyle.paddingBottom));
+	const scrollbarH = 16; // グラフ本体の横スクロールバーの分
+	const plotH = Math.max(80, Math.min(240, availH - padT - padB - scrollbarH));
 	const height = padT + plotH + padB;
 	const dayW = 16;
 
@@ -431,7 +444,7 @@ function drawChart(wrap, dates, totals, plannedTotal) {
 				y: Math.min(y, zeroY),
 				width: barW,
 				height: Math.max(1, Math.abs(zeroY - y)),
-				fill: BAR_COLORS[dayKind(date)],
+				fill: v > 0 ? '#93c5fd' : '#fca5a5',
 			});
 			bar.appendChild(svgEl('title', {}, `${Number(m)}/${Number(d)}: ${formatNumber(v)}枚（累積 ${formatNumber(cumulative[i])}枚）`));
 			svg.appendChild(bar);
@@ -445,6 +458,13 @@ function drawChart(wrap, dates, totals, plannedTotal) {
 		const color = LABEL_COLORS[dayKind(date)];
 		svg.appendChild(vertical(x, padT + plotH + 4, { 'text-anchor': 'end', fill: color }, `${Number(m)}/${Number(d)}(${WEEKDAYS[wd]})`));
 	});
+
+	// 予定枚数の位置（右軸の上端は100単位に切り上げているので、予定は点線で示す）
+	if (plannedTotal > 0) {
+		const y = yRight(plannedTotal);
+		svg.appendChild(svgEl('line', { x1: 0, x2: plotW, y1: y, y2: y, stroke: '#dc2626', 'stroke-dasharray': '4 3' }));
+		rightAxis.appendChild(svgEl('text', { x: 5, y: y - 6, fill: '#dc2626', 'font-size': 9 }, '予定'));
+	}
 
 	// 累積の折れ線
 	const points = cumulative.map((c, i) => `${xCenter(i)},${yRight(c)}`).join(' ');
@@ -490,6 +510,7 @@ async function openChart(name, userId, plannedTotal) {
 		return;
 	}
 
+	lastChart = null;
 	const seq = ++chartSeq;
 	const params = new URLSearchParams({ term_id: termId });
 	if (userId) params.set('user_id', userId);
@@ -511,8 +532,22 @@ async function openChart(name, userId, plannedTotal) {
 		showChartMessage(wrap, '予定も記録もありません');
 		return;
 	}
+	lastChart = { dates, totals, plannedTotal };
 	drawChart(wrap, dates, totals, plannedTotal);
 }
+
+// 画面の向きや大きさが変わったら描き直す（高さ・幅を合わせ直す）
+let lastChart = null;
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+	clearTimeout(resizeTimer);
+	resizeTimer = setTimeout(() => {
+		if (!lastChart || !chartModal.classList.contains('show')) return;
+		const wrap = document.getElementById('chart-wrap');
+		if (!wrap.querySelector('svg')) return;
+		drawChart(wrap, lastChart.dates, lastChart.totals, lastChart.plannedTotal);
+	}, 150);
+});
 
 document.getElementById('chart-close').addEventListener('click', closeChart);
 chartModal.addEventListener('click', (e) => {

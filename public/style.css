@@ -212,14 +212,22 @@ body.list-page #header a#back-link {
 .chart-button:hover { background: #eef2ff; }
 .chart-button svg { width: 16px; height: 16px; }
 /* 実績グラフのダイアログ。日数が多いときはグラフを横にスクロールする */
-.modal-panel.chart-panel { width: min(900px, 96vw); }
+/* 高さは画面に収める（スマホのアドレスバー分も除いた dvh。未対応のブラウザは vh）。
+   グラフの高さは assignee-summary.js の drawChart がこの max-height に合わせて決める */
+.modal-panel.chart-panel { width: min(900px, 96vw); max-height: 94vh; max-height: 94dvh; }
+/* スマホを横にしたときなど高さが低い画面では、余白と文字を詰める */
+@media (max-height: 500px) {
+  .modal-panel.chart-panel { padding: 8px 12px; }
+  .modal-panel.chart-panel .title { font-size: 13px; margin-bottom: 4px; }
+  .modal-panel.chart-panel .chart-legend { margin-bottom: 2px; }
+  .modal-panel.chart-panel .actions { margin-top: 4px; }
+  .modal-panel.chart-panel .actions button { padding: 5px 12px; }
+}
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #374151; margin-bottom: 6px; }
 .chart-legend > span { display: inline-flex; align-items: center; gap: 4px; }
-.legend-bar { display: inline-block; width: 10px; height: 10px; }
-.legend-bar.weekday { background: #1e3a8a; }
-.legend-bar.saturday { background: #3b82f6; }
-.legend-bar.holiday { background: #ef4444; margin-right: 2px; }
+.legend-bar { display: inline-block; width: 10px; height: 10px; background: #93c5fd; }
 .legend-line { display: inline-block; width: 16px; height: 0; border-top: 2px solid #dc2626; }
+.legend-line.dashed { border-top: 1px dashed #dc2626; }
 /* 左軸・グラフ本体・右軸を横に並べ、本体だけを横スクロールする（軸は常に表示） */
 .chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; overflow-y: auto; }
 .chart-wrap svg { display: block; }
