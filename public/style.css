@@ -212,9 +212,9 @@ body.list-page #header a#back-link {
 /* 見出しは、名前（稼働工数など）を上詰め、単位（(人日)など）を下詰めにする。
    th に height: 1px を付けると、中の div の height: 100% が見出し行の高さいっぱいになる */
 .summary-table thead th { height: 1px; }
-.summary-table .th-inner { height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; }
-.summary-table th.num .th-inner { align-items: flex-end; }
-.summary-table th.date .th-inner { align-items: center; }
+/* 見出しの文字はすべて中央揃え（データの数値は右詰めのまま） */
+.summary-table thead th { text-align: center; }
+.summary-table .th-inner { height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
 .summary-table .th-unit { font-weight: 400; }
 /* 並べ替えの▲▼は名前の右に付ける（th に付けると単位の下に回り込むため） */
 .summary-table th.sortable[data-dir]::after { content: none; }
