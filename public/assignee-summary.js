@@ -107,7 +107,12 @@ function chartIcon() {
 function addNameCell(tr, name, userId, plannedTotal) {
 	const cell = document.createElement('td');
 	cell.className = 'first-col';
-	cell.append(name);
+	// 名前は左、ボタンは列の右端にそろえる
+	const inner = document.createElement('div');
+	inner.className = 'name-cell';
+	const label = document.createElement('span');
+	label.textContent = name;
+	inner.appendChild(label);
 	const button = document.createElement('button');
 	button.type = 'button';
 	button.className = 'chart-button';
@@ -115,7 +120,8 @@ function addNameCell(tr, name, userId, plannedTotal) {
 	button.setAttribute('aria-label', `${name}の実績グラフ`);
 	button.appendChild(chartIcon());
 	button.addEventListener('click', () => openChart(name, userId, plannedTotal));
-	cell.appendChild(button);
+	inner.appendChild(button);
+	cell.appendChild(inner);
 	tr.appendChild(cell);
 }
 
@@ -299,7 +305,8 @@ function axisTicks(max) {
 /**
  * 日別の棒（左軸: 1日の枚数。上端はその人の一日最大値）と累積の折れ線（右軸: 上端は予定枚数。
  * 累積が予定を超えたら累積の最大値）の複合グラフを描く。差し引きマイナスの日があるときだけ
- * 左軸の下限を負にし、右軸もゼロの高さをそろえる
+ * 左軸の下限を負にし、右軸もゼロの高さをそろえる。
+ * 左軸・右軸は別のSVGにして常に表示し、間のグラフ本体だけを横にスクロールする
  */
 function drawChart(wrap, dates, totals, plannedTotal) {
 	const values = dates.map((d) => totals.get(d) ?? 0);
@@ -312,47 +319,58 @@ function drawChart(wrap, dates, totals, plannedTotal) {
 	const negRatio = -leftMin / leftMax; // ゼロより下の部分の高さ（上側に対する比）
 	const rightMin = Math.min(-rightMax * negRatio, ...cumulative);
 
-	const padL = 48;
-	const padR = 56;
-	const padT = 22;
-	const padB = 40;
-	const dayW = 34;
-	const plotH = 260;
-	const plotW = Math.max(dates.length * dayW, wrap.clientWidth - padL - padR, 200);
-	const stepX = plotW / dates.length;
-	const width = padL + plotW + padR;
+	const axisLW = 46; // 左軸の幅
+	const axisRW = 52; // 右軸の幅
+	const padT = 34; // 棒の上の枚数（縦書き）が入る高さ
+	const plotH = 240;
+	const padB = 54; // 日付（縦書き）が入る高さ
 	const height = padT + plotH + padB;
+	const dayW = 16;
+
+	wrap.innerHTML = '';
+	const scroller = document.createElement('div');
+	scroller.className = 'chart-scroll';
+	const leftAxis = svgEl('svg', { width: axisLW, height, 'font-size': 10, class: 'chart-axis' });
+	const rightAxis = svgEl('svg', { width: axisRW, height, 'font-size': 10, class: 'chart-axis' });
+	wrap.append(leftAxis, scroller, rightAxis);
+	// 日数が少ないときは表示幅いっぱいに広げる
+	const plotW = Math.max(dates.length * dayW, scroller.clientWidth);
+	const stepX = plotW / dates.length;
+	const svg = svgEl('svg', { width: plotW, height, 'font-size': 10 });
+	scroller.appendChild(svg);
+
 	// ゼロの高さは左右の軸で共通
 	const zeroY = padT + plotH * (leftMax / (leftMax - leftMin));
 	const yLeft = (v) => (v >= 0 ? zeroY - (v / leftMax) * (zeroY - padT) : zeroY + (v / leftMin) * (padT + plotH - zeroY));
 	const yRight = (v) =>
 		v >= 0 ? zeroY - (v / rightMax) * (zeroY - padT) : zeroY + (rightMin < 0 ? (v / rightMin) * (padT + plotH - zeroY) : 0);
-	const xCenter = (i) => padL + stepX * (i + 0.5);
-
-	const svg = svgEl('svg', { width, height, viewBox: `0 0 ${width} ${height}`, 'font-size': 10 });
+	const xCenter = (i) => stepX * (i + 0.5);
 
 	// 横の目盛り線と左軸（1日の枚数）
 	const leftTicks = axisTicks(leftMax);
 	if (leftMin < 0) leftTicks.unshift(leftMin);
 	for (const t of leftTicks) {
 		const y = yLeft(t);
-		svg.appendChild(svgEl('line', { x1: padL, x2: padL + plotW, y1: y, y2: y, stroke: t === 0 ? '#9ca3af' : '#e5e7eb' }));
-		svg.appendChild(svgEl('text', { x: padL - 4, y: y + 3, 'text-anchor': 'end', fill: '#2563eb' }, formatNumber(t)));
+		svg.appendChild(svgEl('line', { x1: 0, x2: plotW, y1: y, y2: y, stroke: t === 0 ? '#9ca3af' : '#e5e7eb' }));
+		leftAxis.appendChild(svgEl('text', { x: axisLW - 5, y: y + 3, 'text-anchor': 'end', fill: '#2563eb' }, formatNumber(t)));
 	}
 	// 右軸（累積枚数）
 	for (const t of axisTicks(rightMax)) {
-		svg.appendChild(svgEl('text', { x: padL + plotW + 4, y: yRight(t) + 3, fill: '#dc2626' }, formatNumber(t)));
+		rightAxis.appendChild(svgEl('text', { x: 5, y: yRight(t) + 3, fill: '#dc2626' }, formatNumber(t)));
 	}
-	svg.appendChild(svgEl('text', { x: padL - 4, y: padT - 8, 'text-anchor': 'end', fill: '#2563eb' }, '枚/日'));
-	svg.appendChild(svgEl('text', { x: padL + plotW + 4, y: padT - 8, fill: '#dc2626' }, '累積'));
-	svg.appendChild(svgEl('line', { x1: padL, x2: padL, y1: padT, y2: padT + plotH, stroke: '#9ca3af' }));
-	svg.appendChild(svgEl('line', { x1: padL + plotW, x2: padL + plotW, y1: padT, y2: padT + plotH, stroke: '#9ca3af' }));
+	leftAxis.appendChild(svgEl('text', { x: axisLW - 5, y: padT - 20, 'text-anchor': 'end', fill: '#2563eb' }, '枚/日'));
+	rightAxis.appendChild(svgEl('text', { x: 5, y: padT - 20, fill: '#dc2626' }, '累積'));
+	leftAxis.appendChild(svgEl('line', { x1: axisLW - 0.5, x2: axisLW - 0.5, y1: padT, y2: padT + plotH, stroke: '#9ca3af' }));
+	rightAxis.appendChild(svgEl('line', { x1: 0.5, x2: 0.5, y1: padT, y2: padT + plotH, stroke: '#9ca3af' }));
 
-	// 棒と日付・曜日
-	const barW = Math.max(4, Math.min(22, stepX * 0.6));
+	// 棒と日付・曜日（どちらも左に90度回転した縦書き）
+	const barW = Math.max(4, Math.min(22, stepX * 0.65));
+	const vertical = (x, y, attrs, text) =>
+		svgEl('text', { x, y, transform: `rotate(-90 ${x} ${y})`, 'dominant-baseline': 'central', ...attrs }, text);
 	dates.forEach((date, i) => {
 		const v = values[i];
 		const x = xCenter(i);
+		const [, m, d] = date.split('-');
 		if (v !== 0) {
 			const y = yLeft(v);
 			const bar = svgEl('rect', {
@@ -362,33 +380,30 @@ function drawChart(wrap, dates, totals, plannedTotal) {
 				height: Math.max(1, Math.abs(zeroY - y)),
 				fill: v > 0 ? '#93c5fd' : '#fca5a5',
 			});
-			bar.appendChild(svgEl('title', {}, `${date.slice(5).replace('-', '/')}: ${formatNumber(v)}枚（累積 ${formatNumber(cumulative[i])}枚）`));
+			bar.appendChild(svgEl('title', {}, `${Number(m)}/${Number(d)}: ${formatNumber(v)}枚（累積 ${formatNumber(cumulative[i])}枚）`));
 			svg.appendChild(bar);
 			svg.appendChild(
-				svgEl('text', { x, y: v > 0 ? y - 3 : y + 10, 'text-anchor': 'middle', fill: '#1e3a8a', 'font-size': 9 }, formatNumber(v)),
+				v > 0
+					? vertical(x, y - 3, { 'text-anchor': 'start', fill: '#1e3a8a', 'font-size': 9 }, formatNumber(v))
+					: vertical(x, y + 3, { 'text-anchor': 'end', fill: '#991b1b', 'font-size': 9 }, formatNumber(v)),
 			);
 		}
-		const [, m, d] = date.split('-');
 		const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
 		const color = wd === 0 ? '#dc2626' : wd === 6 ? '#2563eb' : '#374151';
-		const labelY = padT + plotH + 14;
-		svg.appendChild(svgEl('text', { x, y: labelY, 'text-anchor': 'middle', fill: color }, `${Number(m)}/${Number(d)}`));
-		svg.appendChild(svgEl('text', { x, y: labelY + 13, 'text-anchor': 'middle', fill: color }, `(${WEEKDAYS[wd]})`));
+		svg.appendChild(vertical(x, padT + plotH + 4, { 'text-anchor': 'end', fill: color }, `${Number(m)}/${Number(d)}(${WEEKDAYS[wd]})`));
 	});
 
 	// 累積の折れ線
 	const points = cumulative.map((c, i) => `${xCenter(i)},${yRight(c)}`).join(' ');
 	svg.appendChild(svgEl('polyline', { points, fill: 'none', stroke: '#dc2626', 'stroke-width': 2 }));
 	cumulative.forEach((c, i) => {
-		const dot = svgEl('circle', { cx: xCenter(i), cy: yRight(c), r: 2.5, fill: '#dc2626' });
+		const dot = svgEl('circle', { cx: xCenter(i), cy: yRight(c), r: 2, fill: '#dc2626' });
 		dot.appendChild(svgEl('title', {}, `${dates[i].slice(5).replace('-', '/')}: 累積 ${formatNumber(c)}枚`));
 		svg.appendChild(dot);
 	});
 
-	wrap.innerHTML = '';
-	wrap.appendChild(svg);
 	// 最新の日が見えるよう右端までスクロールしておく
-	wrap.scrollLeft = wrap.scrollWidth;
+	scroller.scrollLeft = scroller.scrollWidth;
 }
 
 function showChartMessage(wrap, message) {

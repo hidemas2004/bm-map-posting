@@ -203,10 +203,10 @@ body.list-page #header a#back-link {
 .data-table th.first-col { z-index: 3; background: #f9fafb; }
 .data-table th.first-col.sortable:hover { background: #eef2ff; }
 .data-table tr.total-row td.first-col { background: #f9fafb; }
-/* 担当者一覧の名前の右の「グラフ」ボタン（棒グラフのアイコン） */
+/* 担当者一覧の名前の右の「グラフ」ボタン（棒グラフのアイコン）。名前は左、ボタンは列の右端 */
+.name-cell { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .chart-button {
-  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
-  margin-left: 6px; padding: 2px 4px; border: 1px solid #d1d5db; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 2px 4px; border: 1px solid #d1d5db; border-radius: 4px;
   background: #fff; color: #2563eb; cursor: pointer; line-height: 0;
 }
 .chart-button:hover { background: #eef2ff; }
@@ -217,9 +217,12 @@ body.list-page #header a#back-link {
 .chart-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .legend-bar { display: inline-block; width: 10px; height: 10px; background: #93c5fd; }
 .legend-line { display: inline-block; width: 16px; height: 0; border-top: 2px solid #dc2626; }
-.chart-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* 左軸・グラフ本体・右軸を横に並べ、本体だけを横スクロールする（軸は常に表示） */
+.chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; overflow-y: auto; }
 .chart-wrap svg { display: block; }
-.chart-wrap .chart-message { padding: 24px 8px; text-align: center; color: #6b7280; font-size: 13px; }
+.chart-wrap .chart-axis { flex: none; }
+.chart-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.chart-wrap .chart-message { flex: 1 1 auto; padding: 24px 8px; text-align: center; color: #6b7280; font-size: 13px; }
 
 .import-section {
   background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
