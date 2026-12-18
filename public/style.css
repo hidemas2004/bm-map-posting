@@ -175,9 +175,8 @@ body.list-page #header a#back-link {
 .data-table th.sortable[data-dir="desc"]::after { content: " ▼"; font-size: 10px; }
 /* 表の幅に合わせて囲む（表の右に余白の白い枠を出さない。担当者一覧）。中のツールバーも表と同じ幅になる */
 .fit-block { width: fit-content; max-width: 100%; }
-/* 担当者一覧のツールバー。1行目にターム・期間（開始日〜終了日）を折り返さずに並べ（スマホでも1行に
-   収まるようラベルは付けず、入力欄を小さめにする。ターム名が長ければ選択欄の中で省略表示）、
-   2行目に稼働状況の各項目を左から並べて、幅が足りなくなったところで折り返す */
+/* 担当者一覧のツールバー。ターム・期間（開始日〜終了日）を折り返さずに並べる（スマホでも1行に
+   収まるようラベルは付けず、入力欄を小さめにする。ターム名が長ければ選択欄の中で省略表示） */
 /* width: 0 + min-width: 100% で、外枠（.fit-block）の幅を表だけで決めさせ、ツールバーはその幅で折り返す
    （ツールバーの方が長いと、外枠が広がって表の右に余白ができるため）。ただし1行目は折り返さないので、
    表より狭い画面幅を超えないよう、外枠と同じく max-width: 100% までに収める */
@@ -193,11 +192,7 @@ body.list-page #header a#back-link {
 .summary-toolbar select { flex: 0 1 auto; text-overflow: ellipsis; }
 .summary-toolbar input[type=date] { flex: none; padding: 5px 4px; }
 .summary-toolbar .period-sep { font-size: 13px; color: #374151; }
-.term-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.term-stats:empty { display: none; }
-.term-stats > span { font-size: 13px; color: #374151; white-space: nowrap; }
 @media (max-width: 480px) {
-  .term-stats { gap: 4px 10px; }
   /* 狭い画面では日付欄のカレンダーアイコンを隠して幅を詰める（欄のどこを押しても日付の選択画面が開く。
      assignee-summary.js の showPicker） */
   .summary-toolbar input[type=date] { font-size: 12px; padding: 5px 3px; }
@@ -208,7 +203,58 @@ body.list-page #header a#back-link {
 .data-table th.first-col { z-index: 3; background: #f9fafb; }
 .data-table th.first-col.sortable:hover { background: #eef2ff; }
 .data-table tr.total-row td.first-col { background: #f9fafb; }
-.term-stats b { font-weight: 600; color: #111827; }
+/* 担当者一覧の名前の右の「グラフ」ボタン（棒グラフのアイコン）。名前は左、ボタンは列の右端 */
+.name-cell { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+/* 担当者一覧の表: 担当者の列は固定幅にし、長い名前は折り返す。折り返した行はどの列も上詰め */
+.summary-table td { vertical-align: top; }
+.summary-table th.first-col, .summary-table td.first-col { width: 10em; min-width: 10em; max-width: 10em; white-space: normal; }
+.summary-table .name-cell > span { min-width: 0; overflow-wrap: anywhere; }
+/* 見出しは、名前（稼働工数など）を上詰め、単位（(人日)など）を下詰めにする。
+   th に height: 1px を付けると、中の div の height: 100% が見出し行の高さいっぱいになる */
+.summary-table thead th { height: 1px; }
+/* 見出しの文字はすべて中央揃え（データの数値は右詰めのまま） */
+.summary-table thead th, .summary-table thead th.num, .summary-table thead th.date { text-align: center; }
+.summary-table .th-inner { height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.summary-table .th-unit { font-weight: 400; }
+/* 並べ替えの▲▼は名前の右に付ける（th に付けると単位の下に回り込むため） */
+.summary-table th.sortable[data-dir]::after { content: none; }
+.summary-table th.sortable[data-dir="asc"] .th-label::after { content: " ▲"; font-size: 10px; }
+.summary-table th.sortable[data-dir="desc"] .th-label::after { content: " ▼"; font-size: 10px; }
+/* スマホの縦向きで、担当者〜生産性の列が画面に収まるよう、余白と担当者の列を詰める */
+@media (max-width: 480px) {
+  .assignee-summary-page .list-main { padding: 12px 8px; }
+  .summary-table th, .summary-table td { padding: 8px 5px; }
+  .summary-table th.first-col, .summary-table td.first-col { width: 9em; min-width: 9em; max-width: 9em; padding-left: 8px; }
+}
+.chart-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 2px 4px; border: 1px solid #d1d5db; border-radius: 4px;
+  background: #fff; color: #2563eb; cursor: pointer; line-height: 0;
+}
+.chart-button:hover { background: #eef2ff; }
+.chart-button svg { width: 16px; height: 16px; }
+/* 実績グラフのダイアログ。日数が多いときはグラフを横にスクロールする */
+/* 高さは画面に収める（スマホのアドレスバー分も除いた dvh。未対応のブラウザは vh）。
+   グラフの高さは assignee-summary.js の drawChart がこの max-height に合わせて決める */
+.modal-panel.chart-panel { width: min(900px, 96vw); max-height: 94vh; max-height: 94dvh; }
+/* スマホを横にしたときなど高さが低い画面では、余白と文字を詰める */
+@media (max-height: 500px) {
+  .modal-panel.chart-panel { padding: 8px 12px; }
+  .modal-panel.chart-panel .title { font-size: 13px; margin-bottom: 4px; }
+  .modal-panel.chart-panel .chart-legend { margin-bottom: 2px; }
+  .modal-panel.chart-panel .actions { margin-top: 4px; }
+  .modal-panel.chart-panel .actions button { padding: 5px 12px; }
+}
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #374151; margin-bottom: 6px; }
+.chart-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.legend-bar { display: inline-block; width: 10px; height: 10px; background: #93c5fd; }
+.legend-line { display: inline-block; width: 16px; height: 0; border-top: 2px solid #dc2626; }
+.legend-line.dashed { border-top: 1px dashed #dc2626; }
+/* 左軸・グラフ本体・右軸を横に並べ、本体だけを横スクロールする（軸は常に表示） */
+.chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; overflow-y: auto; }
+.chart-wrap svg { display: block; }
+.chart-wrap .chart-axis { flex: none; }
+.chart-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.chart-wrap .chart-message { flex: 1 1 auto; padding: 24px 8px; text-align: center; color: #6b7280; font-size: 13px; }
 
 .import-section {
   background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);

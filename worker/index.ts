@@ -17,7 +17,7 @@ import {
 	updateWarehouse,
 	type FlyersEnv,
 } from './flyers';
-import { getAssigneeSummary, type AssigneeSummaryEnv } from './assignee_summary';
+import { getAssigneeDaily, getAssigneeSummary, type AssigneeSummaryEnv } from './assignee_summary';
 import { buildConfigResponse, type ConfigEnv } from './config';
 import {
 	createPlanFileLink,
@@ -137,6 +137,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
 					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
 				}
 				return getAssigneeSummary(env, url);
+			}
+			if (url.pathname === '/api/assignee-summary/daily' && request.method === 'GET') {
+				const admin = await requireAdmin(request, env);
+				if (!admin) {
+					return Response.json({ error: '管理者権限が必要です' }, { status: 403 });
+				}
+				return getAssigneeDaily(env, url);
 			}
 			// 計画文書（worker/plans.ts）。閲覧・変更履歴は全員、保存とファイルのアップロードは管理者のみ
 			if (url.pathname === '/api/plan' && request.method === 'GET') {

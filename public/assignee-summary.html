@@ -6,7 +6,7 @@
 <title>ポスティング管理 担当者一覧</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="list-page">
+<body class="list-page assignee-summary-page">
 <header id="header">
   <div class="header-row">
     <h1>担当者一覧</h1>
@@ -24,20 +24,19 @@
       <span class="period-sep">〜</span>
       <input type="date" id="period-to" aria-label="期間の終了日">
     </div>
-    <div id="term-stats" class="term-stats"></div>
   </div>
   <div class="data-table-wrap">
-    <table class="data-table">
+    <table class="data-table summary-table">
       <thead>
         <tr>
-          <th class="sortable first-col" data-sort="user_name">担当者</th>
-          <th class="sortable num" data-sort="planned_total">予定</th>
-          <th class="sortable num" data-sort="distributed_total">実績</th>
-          <th class="sortable num" data-sort="person_days">稼働日数</th>
-          <th class="sortable num" data-sort="productivity">生産性<br><small>(枚/人日)</small></th>
-          <th class="sortable num" data-sort="rate">予定達成率</th>
-          <th class="sortable date" data-sort="first_activity_at">稼働開始日</th>
-          <th class="sortable date" data-sort="last_activity_at">最新稼働日</th>
+          <th class="sortable first-col" data-sort="user_name"><div class="th-inner"><span class="th-label">担当者</span><small class="th-unit" id="member-count"></small></div></th>
+          <th class="sortable num" data-sort="planned_total"><div class="th-inner"><span class="th-label">予定</span></div></th>
+          <th class="sortable num" data-sort="distributed_total"><div class="th-inner"><span class="th-label">実績</span></div></th>
+          <th class="sortable num" data-sort="person_days"><div class="th-inner"><span class="th-label">稼働</span><small class="th-unit">(人日)</small></div></th>
+          <th class="sortable num" data-sort="productivity"><div class="th-inner"><span class="th-label">生産性</span><small class="th-unit">(枚/人日)</small></div></th>
+          <th class="sortable num" data-sort="rate"><div class="th-inner"><span class="th-label">予定<br>達成率</span></div></th>
+          <th class="sortable date" data-sort="first_activity_at"><div class="th-inner"><span class="th-label">稼働開始日</span></div></th>
+          <th class="sortable date" data-sort="last_activity_at"><div class="th-inner"><span class="th-label">最新稼働日</span></div></th>
         </tr>
       </thead>
       <tbody id="summary-tbody"></tbody>
@@ -45,6 +44,18 @@
   </div>
   </div>
 </main>
+<div class="modal-overlay" id="chart-modal">
+  <div class="modal-panel modal-panel-wide chart-panel" role="dialog" aria-modal="true" aria-labelledby="chart-title">
+    <div class="title" id="chart-title"></div>
+    <div class="chart-legend">
+      <span><span class="legend-bar"></span>1日の枚数（左軸）</span>
+      <span><span class="legend-line"></span>累積枚数（右軸）</span>
+      <span><span class="legend-line dashed"></span>予定枚数</span>
+    </div>
+    <div class="chart-wrap" id="chart-wrap"></div>
+    <div class="actions"><button type="button" class="button-secondary" id="chart-close">閉じる</button></div>
+  </div>
+</div>
 <script src="/session.js"></script>
 <script src="/assignee-summary.js"></script>
 </body>
