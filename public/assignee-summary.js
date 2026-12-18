@@ -189,10 +189,9 @@ function updateSortIndicators() {
 
 let currentData = null;
 
-/** 担当者列の見出しの (n名/稼働m名)。n = ログインできるユーザーの数、m = 期間内に稼働した人の数 */
+/** 担当者列の見出しの (n名)。n = ログインできるユーザーの数（表の行数） */
 function renderMemberCount(rows) {
-	const el = document.getElementById('member-count');
-	el.textContent = rows ? `(${rows.length}名/稼働${rows.filter((r) => r.person_days > 0).length}名)` : '';
+	document.getElementById('member-count').textContent = rows ? `(${rows.length}名)` : '';
 }
 
 function renderTable() {
