@@ -274,6 +274,59 @@ async function loadSummary() {
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
+/**
+ * その年の祝日（YYYY-MM-DD の Set）。祝日法の規則から計算する（現行の規則。2020年以降向け）:
+ * 固定日・ハッピーマンデー・春分/秋分（1980〜2099年の近似式）・振替休日・国民の休日
+ */
+const holidayCache = new Map();
+function holidaysOf(year) {
+	if (holidayCache.has(year)) return holidayCache.get(year);
+	const pad = (n) => String(n).padStart(2, '0');
+	const ymd = (m, d) => `${year}-${pad(m)}-${pad(d)}`;
+	/** m月の第n月曜日 */
+	const nthMonday = (m, n) => {
+		const firstWd = new Date(Date.UTC(year, m - 1, 1)).getUTCDay();
+		return ymd(m, 1 + ((8 - firstWd) % 7) + (n - 1) * 7);
+	};
+	const y = year - 1980;
+	const spring = Math.floor(20.8431 + 0.242194 * y - Math.floor(y / 4));
+	const autumn = Math.floor(23.2488 + 0.242194 * y - Math.floor(y / 4));
+	const base = [
+		ymd(1, 1), nthMonday(1, 2), ymd(2, 11), ymd(2, 23), ymd(3, spring), ymd(4, 29),
+		ymd(5, 3), ymd(5, 4), ymd(5, 5), nthMonday(7, 3), ymd(8, 11), nthMonday(9, 3),
+		ymd(9, autumn), nthMonday(10, 2), ymd(11, 3), ymd(11, 23),
+	];
+	const set = new Set(base);
+	const weekday = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
+	// 国民の休日: 前後の日が祝日の平日（9月の敬老の日と秋分の日の間など）
+	for (const date of base) {
+		const next = nextDate(date);
+		const afterNext = nextDate(next);
+		if (set.has(afterNext) && !set.has(next) && weekday(next) !== 0) set.add(next);
+	}
+	// 振替休日: 日曜の祝日の後の、最初の祝日でない日
+	for (const date of base) {
+		if (weekday(date) !== 0) continue;
+		let d = nextDate(date);
+		while (set.has(d)) d = nextDate(d);
+		set.add(d);
+	}
+	holidayCache.set(year, set);
+	return set;
+}
+
+/** 日付の種類。'holiday'（日曜・祝日）/ 'saturday' / 'weekday' */
+function dayKind(date) {
+	const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
+	if (wd === 0 || holidaysOf(Number(date.slice(0, 4))).has(date)) return 'holiday';
+	return wd === 6 ? 'saturday' : 'weekday';
+}
+
+/** 棒の色（平日は紺、土曜は青、日曜・祝日は赤） */
+const BAR_COLORS = { weekday: '#1e3a8a', saturday: '#3b82f6', holiday: '#ef4444' };
+/** 日付の文字の色 */
+const LABEL_COLORS = { weekday: '#374151', saturday: '#2563eb', holiday: '#dc2626' };
+
 /** YYYY-MM-DD の翌日 */
 function nextDate(date) {
 	const d = new Date(`${date}T00:00:00Z`);
@@ -378,18 +431,18 @@ function drawChart(wrap, dates, totals, plannedTotal) {
 				y: Math.min(y, zeroY),
 				width: barW,
 				height: Math.max(1, Math.abs(zeroY - y)),
-				fill: v > 0 ? '#93c5fd' : '#fca5a5',
+				fill: BAR_COLORS[dayKind(date)],
 			});
 			bar.appendChild(svgEl('title', {}, `${Number(m)}/${Number(d)}: ${formatNumber(v)}枚（累積 ${formatNumber(cumulative[i])}枚）`));
 			svg.appendChild(bar);
 			svg.appendChild(
 				v > 0
-					? vertical(x, y - 3, { 'text-anchor': 'start', fill: '#1e3a8a', 'font-size': 9 }, formatNumber(v))
-					: vertical(x, y + 3, { 'text-anchor': 'end', fill: '#991b1b', 'font-size': 9 }, formatNumber(v)),
+					? vertical(x, y - 3, { 'text-anchor': 'start', fill: '#374151', 'font-size': 9 }, formatNumber(v))
+					: vertical(x, y + 3, { 'text-anchor': 'end', fill: '#374151', 'font-size': 9 }, formatNumber(v)),
 			);
 		}
 		const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
-		const color = wd === 0 ? '#dc2626' : wd === 6 ? '#2563eb' : '#374151';
+		const color = LABEL_COLORS[dayKind(date)];
 		svg.appendChild(vertical(x, padT + plotH + 4, { 'text-anchor': 'end', fill: color }, `${Number(m)}/${Number(d)}(${WEEKDAYS[wd]})`));
 	});
 
