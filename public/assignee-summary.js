@@ -84,9 +84,44 @@ function addCell(row, text, className) {
 	row.appendChild(cell);
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** 棒グラフのアイコン（グラフボタン用） */
+function chartIcon() {
+	const svg = document.createElementNS(SVG_NS, 'svg');
+	svg.setAttribute('viewBox', '0 0 16 16');
+	svg.setAttribute('aria-hidden', 'true');
+	for (const [x, y, h] of [[2, 9, 5], [6.5, 4, 10], [11, 7, 7]]) {
+		const rect = document.createElementNS(SVG_NS, 'rect');
+		rect.setAttribute('x', String(x));
+		rect.setAttribute('y', String(y));
+		rect.setAttribute('width', '3');
+		rect.setAttribute('height', String(h));
+		rect.setAttribute('fill', 'currentColor');
+		svg.appendChild(rect);
+	}
+	return svg;
+}
+
+/** 担当者名のセル（名前の右に「グラフ」ボタン）。userId が null なら全体合計 */
+function addNameCell(tr, name, userId, plannedTotal) {
+	const cell = document.createElement('td');
+	cell.className = 'first-col';
+	cell.append(name);
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.className = 'chart-button';
+	button.title = '実績グラフ';
+	button.setAttribute('aria-label', `${name}の実績グラフ`);
+	button.appendChild(chartIcon());
+	button.addEventListener('click', () => openChart(name, userId, plannedTotal));
+	cell.appendChild(button);
+	tr.appendChild(cell);
+}
+
 function buildRow(row) {
 	const tr = document.createElement('tr');
-	addCell(tr, row.user_name, 'first-col');
+	addNameCell(tr, row.user_name, row.user_id, row.planned_total);
 	addCell(tr, formatNumber(row.planned_total), 'num');
 	addCell(tr, formatNumber(row.distributed_total), 'num');
 	addCell(tr, formatNumber(row.person_days), 'num');
@@ -98,53 +133,21 @@ function buildRow(row) {
 }
 
 /**
- * 合計行の稼働日数 = 全員の稼働日数の合計（稼働状況の「稼働工数」と同じ値。「稼働日数」ではない）、
- * 生産性 = 実績の合計 ÷ その値（稼働状況の「生産性」と同じ値）。各行と同じく 稼働日数 × 生産性 = 実績 になる
+ * 合計行の稼働工数 = 全員の稼働工数の合計、生産性 = 実績の合計 ÷ その値。
+ * 各行と同じく 稼働工数 × 生産性 = 実績 になる
  */
-function buildTotalRow(total, stats) {
+function buildTotalRow(total) {
 	const tr = document.createElement('tr');
 	tr.className = 'total-row';
-	addCell(tr, '全体合計', 'first-col');
+	addNameCell(tr, '全体合計', null, total.planned_total);
 	addCell(tr, formatNumber(total.planned_total), 'num');
 	addCell(tr, formatNumber(total.distributed_total), 'num');
-	addCell(tr, formatNumber(stats.person_days), 'num');
-	addCell(tr, formatProductivity(total.distributed_total, stats.person_days), 'num');
+	addCell(tr, formatNumber(total.person_days), 'num');
+	addCell(tr, formatProductivity(total.distributed_total, total.person_days), 'num');
 	addCell(tr, formatRate(total.distributed_total, total.planned_total), 'num');
 	addCell(tr, formatJstDate(total.first_activity_at), 'date');
 	addCell(tr, formatJstDate(total.last_activity_at), 'date');
 	return tr;
-}
-
-// ---- 期間全体の稼働状況 ----
-
-function fillStats(el, items) {
-	el.innerHTML = '';
-	for (const [label, value] of items) {
-		const span = document.createElement('span');
-		span.append(`${label}: `);
-		const b = document.createElement('b');
-		b.textContent = value;
-		span.appendChild(b);
-		el.appendChild(span);
-	}
-}
-
-/** ターム・期間の行の下に、稼働日数・稼働人数・稼働工数・平均稼働・生産性を並べる */
-function renderTermStats(stats, total) {
-	const el = document.getElementById('term-stats');
-	if (!stats) {
-		el.innerHTML = '';
-		return;
-	}
-	// 平均稼働（人/日）= 稼働工数 ÷ 稼働日数（1日あたり何人が稼働したか。小数1桁）
-	const averageWorkers = stats.work_days > 0 ? `${(stats.person_days / stats.work_days).toFixed(1)}人/日` : '-';
-	fillStats(el, [
-		['稼働日数', `${formatNumber(stats.work_days)}日`],
-		['稼働人数', `${formatNumber(stats.workers)}人`],
-		['稼働工数', `${formatNumber(stats.person_days)}人日`],
-		['平均稼働', averageWorkers],
-		['生産性', stats.person_days > 0 ? `${formatProductivity(total.distributed_total, stats.person_days)}枚/人日` : '-'],
-	]);
 }
 
 // ---- 並べ替え（見出しを押すと昇順→降順と切り替える。合計行は常に先頭） ----
@@ -183,7 +186,7 @@ let currentData = null;
 function renderTable() {
 	const tbody = document.getElementById('summary-tbody');
 	tbody.innerHTML = '';
-	tbody.appendChild(buildTotalRow(currentData.total, currentData.term_stats)); // 合計行は明細の先頭に置く
+	tbody.appendChild(buildTotalRow(currentData.total)); // 合計行は明細の先頭に置く
 	for (const row of [...currentData.rows].sort(compareRows)) {
 		tbody.appendChild(buildRow(row));
 	}
@@ -220,7 +223,6 @@ let loadSeq = 0;
 
 function showError(message) {
 	currentData = null;
-	renderTermStats(null);
 	showMessage(document.getElementById('summary-tbody'), message);
 }
 
@@ -252,7 +254,6 @@ async function loadSummary() {
 		showError(data.error ?? '取得に失敗しました');
 		return;
 	}
-	renderTermStats(data.term_stats, data.total);
 	if (data.rows.length === 0) {
 		currentData = null;
 		showMessage(tbody, '対象のユーザーがいません');
@@ -262,6 +263,196 @@ async function loadSummary() {
 	currentData = data;
 	renderTable();
 }
+
+// ---- 実績グラフ（名前の右のボタン。期間の指定に関係なくターム全体） ----
+
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+/** YYYY-MM-DD の翌日 */
+function nextDate(date) {
+	const d = new Date(`${date}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + 1);
+	return d.toISOString().slice(0, 10);
+}
+
+/** start〜end（どちらもYYYY-MM-DD、両端を含む）の日付の配列 */
+function dateRange(start, end) {
+	const dates = [];
+	for (let d = start; d <= end && dates.length < 1000; d = nextDate(d)) dates.push(d);
+	return dates;
+}
+
+function svgEl(name, attrs, text) {
+	const el = document.createElementNS(SVG_NS, name);
+	for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+	if (text !== undefined) el.textContent = text;
+	return el;
+}
+
+/** 軸の目盛り（0〜max を4等分。キリのよい数に切り上げず、max そのものを上端にする） */
+function axisTicks(max) {
+	const ticks = [];
+	for (let i = 0; i <= 4; i++) ticks.push(Math.round((max * i) / 4));
+	return [...new Set(ticks)];
+}
+
+/**
+ * 日別の棒（左軸: 1日の枚数。上端はその人の一日最大値）と累積の折れ線（右軸: 上端は予定枚数。
+ * 累積が予定を超えたら累積の最大値）の複合グラフを描く。差し引きマイナスの日があるときだけ
+ * 左軸の下限を負にし、右軸もゼロの高さをそろえる
+ */
+function drawChart(wrap, dates, totals, plannedTotal) {
+	const values = dates.map((d) => totals.get(d) ?? 0);
+	const cumulative = [];
+	let sum = 0;
+	for (const v of values) cumulative.push((sum += v));
+	const leftMax = Math.max(1, ...values);
+	const leftMin = Math.min(0, ...values);
+	const rightMax = Math.max(1, plannedTotal, ...cumulative);
+	const negRatio = -leftMin / leftMax; // ゼロより下の部分の高さ（上側に対する比）
+	const rightMin = Math.min(-rightMax * negRatio, ...cumulative);
+
+	const padL = 48;
+	const padR = 56;
+	const padT = 22;
+	const padB = 40;
+	const dayW = 34;
+	const plotH = 260;
+	const plotW = Math.max(dates.length * dayW, wrap.clientWidth - padL - padR, 200);
+	const stepX = plotW / dates.length;
+	const width = padL + plotW + padR;
+	const height = padT + plotH + padB;
+	// ゼロの高さは左右の軸で共通
+	const zeroY = padT + plotH * (leftMax / (leftMax - leftMin));
+	const yLeft = (v) => (v >= 0 ? zeroY - (v / leftMax) * (zeroY - padT) : zeroY + (v / leftMin) * (padT + plotH - zeroY));
+	const yRight = (v) =>
+		v >= 0 ? zeroY - (v / rightMax) * (zeroY - padT) : zeroY + (rightMin < 0 ? (v / rightMin) * (padT + plotH - zeroY) : 0);
+	const xCenter = (i) => padL + stepX * (i + 0.5);
+
+	const svg = svgEl('svg', { width, height, viewBox: `0 0 ${width} ${height}`, 'font-size': 10 });
+
+	// 横の目盛り線と左軸（1日の枚数）
+	const leftTicks = axisTicks(leftMax);
+	if (leftMin < 0) leftTicks.unshift(leftMin);
+	for (const t of leftTicks) {
+		const y = yLeft(t);
+		svg.appendChild(svgEl('line', { x1: padL, x2: padL + plotW, y1: y, y2: y, stroke: t === 0 ? '#9ca3af' : '#e5e7eb' }));
+		svg.appendChild(svgEl('text', { x: padL - 4, y: y + 3, 'text-anchor': 'end', fill: '#2563eb' }, formatNumber(t)));
+	}
+	// 右軸（累積枚数）
+	for (const t of axisTicks(rightMax)) {
+		svg.appendChild(svgEl('text', { x: padL + plotW + 4, y: yRight(t) + 3, fill: '#dc2626' }, formatNumber(t)));
+	}
+	svg.appendChild(svgEl('text', { x: padL - 4, y: padT - 8, 'text-anchor': 'end', fill: '#2563eb' }, '枚/日'));
+	svg.appendChild(svgEl('text', { x: padL + plotW + 4, y: padT - 8, fill: '#dc2626' }, '累積'));
+	svg.appendChild(svgEl('line', { x1: padL, x2: padL, y1: padT, y2: padT + plotH, stroke: '#9ca3af' }));
+	svg.appendChild(svgEl('line', { x1: padL + plotW, x2: padL + plotW, y1: padT, y2: padT + plotH, stroke: '#9ca3af' }));
+
+	// 棒と日付・曜日
+	const barW = Math.max(4, Math.min(22, stepX * 0.6));
+	dates.forEach((date, i) => {
+		const v = values[i];
+		const x = xCenter(i);
+		if (v !== 0) {
+			const y = yLeft(v);
+			const bar = svgEl('rect', {
+				x: x - barW / 2,
+				y: Math.min(y, zeroY),
+				width: barW,
+				height: Math.max(1, Math.abs(zeroY - y)),
+				fill: v > 0 ? '#93c5fd' : '#fca5a5',
+			});
+			bar.appendChild(svgEl('title', {}, `${date.slice(5).replace('-', '/')}: ${formatNumber(v)}枚（累積 ${formatNumber(cumulative[i])}枚）`));
+			svg.appendChild(bar);
+			svg.appendChild(
+				svgEl('text', { x, y: v > 0 ? y - 3 : y + 10, 'text-anchor': 'middle', fill: '#1e3a8a', 'font-size': 9 }, formatNumber(v)),
+			);
+		}
+		const [, m, d] = date.split('-');
+		const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
+		const color = wd === 0 ? '#dc2626' : wd === 6 ? '#2563eb' : '#374151';
+		const labelY = padT + plotH + 14;
+		svg.appendChild(svgEl('text', { x, y: labelY, 'text-anchor': 'middle', fill: color }, `${Number(m)}/${Number(d)}`));
+		svg.appendChild(svgEl('text', { x, y: labelY + 13, 'text-anchor': 'middle', fill: color }, `(${WEEKDAYS[wd]})`));
+	});
+
+	// 累積の折れ線
+	const points = cumulative.map((c, i) => `${xCenter(i)},${yRight(c)}`).join(' ');
+	svg.appendChild(svgEl('polyline', { points, fill: 'none', stroke: '#dc2626', 'stroke-width': 2 }));
+	cumulative.forEach((c, i) => {
+		const dot = svgEl('circle', { cx: xCenter(i), cy: yRight(c), r: 2.5, fill: '#dc2626' });
+		dot.appendChild(svgEl('title', {}, `${dates[i].slice(5).replace('-', '/')}: 累積 ${formatNumber(c)}枚`));
+		svg.appendChild(dot);
+	});
+
+	wrap.innerHTML = '';
+	wrap.appendChild(svg);
+	// 最新の日が見えるよう右端までスクロールしておく
+	wrap.scrollLeft = wrap.scrollWidth;
+}
+
+function showChartMessage(wrap, message) {
+	wrap.innerHTML = '';
+	const div = document.createElement('div');
+	div.className = 'chart-message';
+	div.textContent = message;
+	wrap.appendChild(div);
+}
+
+const chartModal = document.getElementById('chart-modal');
+let chartSeq = 0;
+
+function closeChart() {
+	chartSeq++; // 取得中の結果は捨てる
+	chartModal.classList.remove('show');
+}
+
+/** userId が null なら全体合計（ログインできるユーザー全員の担当区画）のグラフ */
+async function openChart(name, userId, plannedTotal) {
+	const select = document.getElementById('term-select');
+	const termId = select.value;
+	const period = termPeriods.get(termId);
+	const termName = select.selectedOptions[0]?.textContent ?? '';
+	document.getElementById('chart-title').textContent = `${name}の実績（${termName}）`;
+	const wrap = document.getElementById('chart-wrap');
+	showChartMessage(wrap, '読み込み中…');
+	chartModal.classList.add('show');
+	if (!period?.start) {
+		showChartMessage(wrap, 'タームの開始日がわかりません');
+		return;
+	}
+
+	const seq = ++chartSeq;
+	const params = new URLSearchParams({ term_id: termId });
+	if (userId) params.set('user_id', userId);
+	const res = await apiFetch(`/api/assignee-summary/daily?${params}`);
+	const data = await res.json();
+	if (seq !== chartSeq) return;
+	if (!res.ok) {
+		showChartMessage(wrap, data.error ?? '取得に失敗しました');
+		return;
+	}
+	// 横軸はターム開始日〜照会当日（完了したタームは終了日）
+	const dates = dateRange(period.start, period.end ?? todayJst());
+	if (dates.length === 0) {
+		showChartMessage(wrap, '表示する日付がありません');
+		return;
+	}
+	const totals = new Map(data.days.map((d) => [d.date, d.total]));
+	if (plannedTotal === 0 && data.days.length === 0) {
+		showChartMessage(wrap, '予定も記録もありません');
+		return;
+	}
+	drawChart(wrap, dates, totals, plannedTotal);
+}
+
+document.getElementById('chart-close').addEventListener('click', closeChart);
+chartModal.addEventListener('click', (e) => {
+	if (e.target === chartModal) closeChart(); // 枠の外を押したら閉じる
+});
+document.addEventListener('keydown', (e) => {
+	if (e.key === 'Escape' && chartModal.classList.contains('show')) closeChart();
+});
 
 /** タームの開始日・終了日（term_id → { start, end }。YYYY-MM-DD、進行中のタームは end が null）。期間の初期値に使う */
 const termPeriods = new Map();

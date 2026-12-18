@@ -175,9 +175,8 @@ body.list-page #header a#back-link {
 .data-table th.sortable[data-dir="desc"]::after { content: " ▼"; font-size: 10px; }
 /* 表の幅に合わせて囲む（表の右に余白の白い枠を出さない。担当者一覧）。中のツールバーも表と同じ幅になる */
 .fit-block { width: fit-content; max-width: 100%; }
-/* 担当者一覧のツールバー。1行目にターム・期間（開始日〜終了日）を折り返さずに並べ（スマホでも1行に
-   収まるようラベルは付けず、入力欄を小さめにする。ターム名が長ければ選択欄の中で省略表示）、
-   2行目に稼働状況の各項目を左から並べて、幅が足りなくなったところで折り返す */
+/* 担当者一覧のツールバー。ターム・期間（開始日〜終了日）を折り返さずに並べる（スマホでも1行に
+   収まるようラベルは付けず、入力欄を小さめにする。ターム名が長ければ選択欄の中で省略表示） */
 /* width: 0 + min-width: 100% で、外枠（.fit-block）の幅を表だけで決めさせ、ツールバーはその幅で折り返す
    （ツールバーの方が長いと、外枠が広がって表の右に余白ができるため）。ただし1行目は折り返さないので、
    表より狭い画面幅を超えないよう、外枠と同じく max-width: 100% までに収める */
@@ -193,11 +192,7 @@ body.list-page #header a#back-link {
 .summary-toolbar select { flex: 0 1 auto; text-overflow: ellipsis; }
 .summary-toolbar input[type=date] { flex: none; padding: 5px 4px; }
 .summary-toolbar .period-sep { font-size: 13px; color: #374151; }
-.term-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.term-stats:empty { display: none; }
-.term-stats > span { font-size: 13px; color: #374151; white-space: nowrap; }
 @media (max-width: 480px) {
-  .term-stats { gap: 4px 10px; }
   /* 狭い画面では日付欄のカレンダーアイコンを隠して幅を詰める（欄のどこを押しても日付の選択画面が開く。
      assignee-summary.js の showPicker） */
   .summary-toolbar input[type=date] { font-size: 12px; padding: 5px 3px; }
@@ -208,7 +203,23 @@ body.list-page #header a#back-link {
 .data-table th.first-col { z-index: 3; background: #f9fafb; }
 .data-table th.first-col.sortable:hover { background: #eef2ff; }
 .data-table tr.total-row td.first-col { background: #f9fafb; }
-.term-stats b { font-weight: 600; color: #111827; }
+/* 担当者一覧の名前の右の「グラフ」ボタン（棒グラフのアイコン） */
+.chart-button {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  margin-left: 6px; padding: 2px 4px; border: 1px solid #d1d5db; border-radius: 4px;
+  background: #fff; color: #2563eb; cursor: pointer; line-height: 0;
+}
+.chart-button:hover { background: #eef2ff; }
+.chart-button svg { width: 16px; height: 16px; }
+/* 実績グラフのダイアログ。日数が多いときはグラフを横にスクロールする */
+.modal-panel.chart-panel { width: min(900px, 96vw); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #374151; margin-bottom: 6px; }
+.chart-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.legend-bar { display: inline-block; width: 10px; height: 10px; background: #93c5fd; }
+.legend-line { display: inline-block; width: 16px; height: 0; border-top: 2px solid #dc2626; }
+.chart-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.chart-wrap svg { display: block; }
+.chart-wrap .chart-message { padding: 24px 8px; text-align: center; color: #6b7280; font-size: 13px; }
 
 .import-section {
   background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);

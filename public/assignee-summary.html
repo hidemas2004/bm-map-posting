@@ -24,7 +24,6 @@
       <span class="period-sep">〜</span>
       <input type="date" id="period-to" aria-label="期間の終了日">
     </div>
-    <div id="term-stats" class="term-stats"></div>
   </div>
   <div class="data-table-wrap">
     <table class="data-table">
@@ -33,7 +32,7 @@
           <th class="sortable first-col" data-sort="user_name">担当者</th>
           <th class="sortable num" data-sort="planned_total">予定</th>
           <th class="sortable num" data-sort="distributed_total">実績</th>
-          <th class="sortable num" data-sort="person_days">稼働日数</th>
+          <th class="sortable num" data-sort="person_days">稼働工数<br><small>(人日)</small></th>
           <th class="sortable num" data-sort="productivity">生産性<br><small>(枚/人日)</small></th>
           <th class="sortable num" data-sort="rate">予定達成率</th>
           <th class="sortable date" data-sort="first_activity_at">稼働開始日</th>
@@ -45,6 +44,17 @@
   </div>
   </div>
 </main>
+<div class="modal-overlay" id="chart-modal">
+  <div class="modal-panel modal-panel-wide chart-panel" role="dialog" aria-modal="true" aria-labelledby="chart-title">
+    <div class="title" id="chart-title"></div>
+    <div class="chart-legend">
+      <span><span class="legend-bar"></span>1日の枚数（左軸）</span>
+      <span><span class="legend-line"></span>累積枚数（右軸。上端が予定枚数）</span>
+    </div>
+    <div class="chart-wrap" id="chart-wrap"></div>
+    <div class="actions"><button type="button" class="button-secondary" id="chart-close">閉じる</button></div>
+  </div>
+</div>
 <script src="/session.js"></script>
 <script src="/assignee-summary.js"></script>
 </body>
