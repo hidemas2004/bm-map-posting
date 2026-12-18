@@ -204,7 +204,18 @@ body.list-page #header a#back-link {
 .data-table th.first-col.sortable:hover { background: #eef2ff; }
 .data-table tr.total-row td.first-col { background: #f9fafb; }
 /* 担当者一覧の名前の右の「グラフ」ボタン（棒グラフのアイコン）。名前は左、ボタンは列の右端 */
-.name-cell { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.name-cell { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+/* 担当者一覧の表: 担当者の列は固定幅にし、長い名前は折り返す。折り返した行はどの列も上詰め */
+.summary-table td { vertical-align: top; }
+.summary-table th.first-col, .summary-table td.first-col { width: 9em; min-width: 9em; max-width: 9em; white-space: normal; }
+.summary-table .name-cell > span { min-width: 0; overflow-wrap: anywhere; }
+.summary-table th small { font-weight: 400; }
+/* スマホの縦向きで、担当者〜生産性の列が画面に収まるよう、余白と担当者の列を詰める */
+@media (max-width: 480px) {
+  .assignee-summary-page .list-main { padding: 12px 8px; }
+  .summary-table th, .summary-table td { padding: 8px 5px; }
+  .summary-table th.first-col, .summary-table td.first-col { width: 7em; min-width: 7em; max-width: 7em; padding-left: 8px; }
+}
 .chart-button {
   display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 2px 4px; border: 1px solid #d1d5db; border-radius: 4px;
   background: #fff; color: #2563eb; cursor: pointer; line-height: 0;

@@ -189,7 +189,14 @@ function updateSortIndicators() {
 
 let currentData = null;
 
+/** 担当者列の見出しの (n名/稼働m名)。n = ログインできるユーザーの数、m = 期間内に稼働した人の数 */
+function renderMemberCount(rows) {
+	const el = document.getElementById('member-count');
+	el.textContent = rows ? `(${rows.length}名/稼働${rows.filter((r) => r.person_days > 0).length}名)` : '';
+}
+
 function renderTable() {
+	renderMemberCount(currentData.rows);
 	const tbody = document.getElementById('summary-tbody');
 	tbody.innerHTML = '';
 	tbody.appendChild(buildTotalRow(currentData.total)); // 合計行は明細の先頭に置く
@@ -229,6 +236,7 @@ let loadSeq = 0;
 
 function showError(message) {
 	currentData = null;
+	renderMemberCount(null);
 	showMessage(document.getElementById('summary-tbody'), message);
 }
 
@@ -262,6 +270,7 @@ async function loadSummary() {
 	}
 	if (data.rows.length === 0) {
 		currentData = null;
+		renderMemberCount(null);
 		showMessage(tbody, '対象のユーザーがいません');
 		return;
 	}

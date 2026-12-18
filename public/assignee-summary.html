@@ -6,7 +6,7 @@
 <title>ポスティング管理 担当者一覧</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="list-page">
+<body class="list-page assignee-summary-page">
 <header id="header">
   <div class="header-row">
     <h1>担当者一覧</h1>
@@ -26,13 +26,13 @@
     </div>
   </div>
   <div class="data-table-wrap">
-    <table class="data-table">
+    <table class="data-table summary-table">
       <thead>
         <tr>
-          <th class="sortable first-col" data-sort="user_name">担当者</th>
+          <th class="sortable first-col" data-sort="user_name">担当者<br><small id="member-count"></small></th>
           <th class="sortable num" data-sort="planned_total">予定</th>
           <th class="sortable num" data-sort="distributed_total">実績</th>
-          <th class="sortable num" data-sort="person_days">稼働工数<br><small>(人日)</small></th>
+          <th class="sortable num" data-sort="person_days">稼働<br>工数<br><small>(人日)</small></th>
           <th class="sortable num" data-sort="productivity">生産性<br><small>(枚/人日)</small></th>
           <th class="sortable num" data-sort="rate">予定達成率</th>
           <th class="sortable date" data-sort="first_activity_at">稼働開始日</th>
