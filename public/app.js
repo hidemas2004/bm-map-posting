@@ -487,32 +487,50 @@ function populateCommentFilterCheckboxes() {
 // 「設定」で、区画情報の表示（settings.areaInfoGesture、既定は1タップ）とピン（コメント）の追加
 // （settings.pinGesture、既定は長押し）に、それぞれ 1タップ(tap)／2タップ(double)／長押し(longpress) を
 // 割り当てる（同じ操作は割り当てられない。settings-store.js）。
-// - 1タップ=click、2タップ=dblclick（Leafletがスマホのダブルタップも正規化してくれる）、
-//   長押し=自前の長押し検出（Leafletは長押しを標準サポートしない）＋contextmenu（PCの右クリック。
-//   スマホの長押しでも端末によって発火するため、二重に開かないよう間引く）。
+// - 1タップ=click。
+// - 2タップ=PCはdblclick。スマホのダブルタップは、dblclickを出すかどうかがブラウザ・端末によって
+//   まちまちで当てにできないため、タッチイベントから自前で検出する（setupMapTouchGestures）。
+//   スマホでdblclickも届いた場合は、二重に開かないよう間引く。
+// - 長押し=スマホは自前の検出（Leafletは長押しを標準サポートしない）、PCは右クリック（contextmenu）。
+//   スマホの長押しでも端末によってcontextmenuが届くため、これも間引く。
 // - 区画上のイベントは geoLayer（loadBoundary）から区画つきで届き、そのあと地図にも同じイベントが
 //   届くので、地図側では処理済みのものを無視する。区画外（背景）では区画情報は開かず、ピンだけ。
+//   自前で検出した操作は、座標から区画を求める（findAreaLayerAt）。
 const MAP_LONG_PRESS_MS = 600;
-const MAP_LONG_PRESS_MOVE_TOLERANCE_PX = 12;
-const MAP_LONG_PRESS_DEBOUNCE_MS = 500;
-// 長押しのあと指を離したときにclickが来る端末があるため、その間の1タップは無視する
-const MAP_TAP_AFTER_LONG_PRESS_IGNORE_MS = 800;
+const MAP_TOUCH_MOVE_TOLERANCE_PX = 12;
+// 同じ操作がタッチの自前検出とブラウザのイベントの両方から届いたとき、後の方を無視する時間
+const MAP_GESTURE_DEBOUNCE_MS = 500;
+// ダブルタップとみなす、1回目と2回目のタップの間隔・距離
+const MAP_DOUBLE_TAP_MS = 350;
+const MAP_DOUBLE_TAP_DISTANCE_PX = 30;
+// 長押し・ダブルタップのあとに届くclick（指を離したとき・2回目のタップ）を1タップとして扱わない時間
+const MAP_TAP_IGNORE_AFTER_GESTURE_MS = 800;
 // 1タップと2タップの両方を使う組み合わせでは、1タップをこの時間待ってから処理し、ダブルタップと区別する
-const MAP_TAP_DELAY_MS = 300;
+const MAP_TAP_DELAY_MS = MAP_DOUBLE_TAP_MS;
 const MAP_TAP_NEEDS_DELAY = [settings.areaInfoGesture, settings.pinGesture].includes('double') &&
 	[settings.areaInfoGesture, settings.pinGesture].includes('tap');
 const GESTURE_BY_EVENT_TYPE = { click: 'tap', dblclick: 'double', contextmenu: 'longpress' };
-let lastLongPressAt = 0;
+const lastGestureAt = { double: 0, longpress: 0 };
 let pendingTapTimer = null;
 
+function cancelPendingTap() {
+	clearTimeout(pendingTapTimer);
+	pendingTapTimer = null;
+}
+
 function runMapGesture(gesture, latlng, areaLayer) {
-	if (gesture === 'longpress') {
+	if (gesture !== 'tap') {
 		const now = Date.now();
-		if (now - lastLongPressAt < MAP_LONG_PRESS_DEBOUNCE_MS) return;
-		lastLongPressAt = now;
+		if (now - lastGestureAt[gesture] < MAP_GESTURE_DEBOUNCE_MS) return;
+		lastGestureAt[gesture] = now;
+		cancelPendingTap();
 	}
-	if (areaLayer && settings.areaInfoGesture === gesture) openPopup(areaLayer);
-	else if (settings.pinGesture === gesture) openCreateCommentPopup(latlng);
+	if (areaLayer && settings.areaInfoGesture === gesture) {
+		openPopup(areaLayer);
+	} else if (settings.pinGesture === gesture) {
+		openPopupSeq++; // 同期の応答待ちの区画のポップアップがあれば、あとから開いてピンの画面を隠さないよう取り消す
+		openCreateCommentPopup(latlng);
+	}
 }
 
 function handleMapGestureEvent(e, areaLayer) {
@@ -525,14 +543,11 @@ function handleMapGestureEvent(e, areaLayer) {
 		if (!areaLayer && original.target?.closest?.('path.leaflet-interactive')) return;
 	}
 	const gesture = GESTURE_BY_EVENT_TYPE[e.type];
-	if (gesture === 'double') {
-		clearTimeout(pendingTapTimer);
-		pendingTapTimer = null;
-	}
 	if (gesture === 'tap') {
-		if (Date.now() - lastLongPressAt < MAP_TAP_AFTER_LONG_PRESS_IGNORE_MS) return;
+		const lastOther = Math.max(lastGestureAt.double, lastGestureAt.longpress);
+		if (Date.now() - lastOther < MAP_TAP_IGNORE_AFTER_GESTURE_MS) return;
 		if (MAP_TAP_NEEDS_DELAY) {
-			clearTimeout(pendingTapTimer);
+			cancelPendingTap();
 			pendingTapTimer = setTimeout(() => {
 				pendingTapTimer = null;
 				runMapGesture('tap', e.latlng, areaLayer);
@@ -543,7 +558,7 @@ function handleMapGestureEvent(e, areaLayer) {
 	runMapGesture(gesture, e.latlng, areaLayer);
 }
 
-/** latlng を含む区画のレイヤー（なければnull）。長押しは自前検出で区画のイベントを経由しないため、座標から求める。 */
+/** latlng を含む区画のレイヤー（なければnull）。自前で検出した操作は区画のイベントを経由しないため、座標から求める。 */
 function findAreaLayerAt(latlng) {
 	if (!geoLayer) return null;
 	const inRing = (ring) => {
@@ -572,31 +587,43 @@ function findAreaLayerAt(latlng) {
 map.doubleClickZoom.disable();
 map.on('click dblclick contextmenu', (e) => handleMapGestureEvent(e, null));
 
-(function setupMapLongPress() {
+/** スマホの長押し・ダブルタップの検出 */
+(function setupMapTouchGestures() {
 	const container = map.getContainer();
-	let timer = null;
-	let startPoint = null;
+	let longPressTimer = null;
+	let touchStart = null; // { x, y, at, moved }
+	let lastTap = null; // { x, y, at } 直前の（ダブルタップの1回目になりうる）タップ
 
-	function clear() {
-		if (timer) clearTimeout(timer);
-		timer = null;
-		startPoint = null;
+	const latlngAt = (point) => map.containerPointToLatLng(map.mouseEventToContainerPoint({ clientX: point.x, clientY: point.y }));
+	const runAt = (gesture, point) => {
+		const latlng = latlngAt(point);
+		runMapGesture(gesture, latlng, findAreaLayerAt(latlng));
+	};
+
+	function clearLongPress() {
+		if (longPressTimer) clearTimeout(longPressTimer);
+		longPressTimer = null;
 	}
 
 	container.addEventListener(
 		'touchstart',
 		(e) => {
-			clear();
-			if (e.touches.length !== 1) return;
-			// ピン・ポップアップ・ボタン・軌跡の線などの上では、地図の長押しとして扱わない
+			clearLongPress();
+			touchStart = null;
+			if (e.touches.length !== 1) {
+				lastTap = null; // ピンチ等はダブルタップの途中とみなさない
+				return;
+			}
+			// ピン・ポップアップ・ボタン・軌跡の線などの上では、地図の操作として扱わない
 			if (e.target.closest?.('.leaflet-marker-icon, .leaflet-popup, .leaflet-control, path.leaflet-interactive')) return;
 			const touch = e.touches[0];
-			startPoint = { x: touch.clientX, y: touch.clientY };
-			timer = setTimeout(() => {
-				const point = map.mouseEventToContainerPoint({ clientX: startPoint.x, clientY: startPoint.y });
-				const latlng = map.containerPointToLatLng(point);
-				clear();
-				runMapGesture('longpress', latlng, findAreaLayerAt(latlng));
+			touchStart = { x: touch.clientX, y: touch.clientY, at: Date.now(), moved: false };
+			const start = touchStart;
+			longPressTimer = setTimeout(() => {
+				longPressTimer = null;
+				start.longPressed = true;
+				lastTap = null;
+				runAt('longpress', start);
 			}, MAP_LONG_PRESS_MS);
 		},
 		{ passive: true },
@@ -605,17 +632,38 @@ map.on('click dblclick contextmenu', (e) => handleMapGestureEvent(e, null));
 	container.addEventListener(
 		'touchmove',
 		(e) => {
-			if (!startPoint || !timer) return;
+			if (!touchStart) return;
 			const touch = e.touches[0];
-			const dx = touch.clientX - startPoint.x;
-			const dy = touch.clientY - startPoint.y;
-			if (Math.hypot(dx, dy) > MAP_LONG_PRESS_MOVE_TOLERANCE_PX) clear();
+			if (Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y) > MAP_TOUCH_MOVE_TOLERANCE_PX) {
+				touchStart.moved = true;
+				clearLongPress();
+			}
 		},
 		{ passive: true },
 	);
 
-	container.addEventListener('touchend', clear);
-	container.addEventListener('touchcancel', clear);
+	container.addEventListener('touchend', (e) => {
+		clearLongPress();
+		const start = touchStart;
+		touchStart = null;
+		if (!start || start.moved || start.longPressed || e.touches.length > 0) {
+			lastTap = null;
+			return;
+		}
+		const now = Date.now();
+		if (lastTap && now - lastTap.at <= MAP_DOUBLE_TAP_MS && Math.hypot(start.x - lastTap.x, start.y - lastTap.y) <= MAP_DOUBLE_TAP_DISTANCE_PX) {
+			lastTap = null;
+			runAt('double', start);
+			return;
+		}
+		lastTap = { x: start.x, y: start.y, at: now };
+	});
+
+	container.addEventListener('touchcancel', () => {
+		clearLongPress();
+		touchStart = null;
+		lastTap = null;
+	});
 })();
 
 function buildCommentCategorySelectHTML(selectedCategory) {
