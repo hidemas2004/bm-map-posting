@@ -6,6 +6,12 @@ const INITIAL_FILTERS = [
 	{ value: 'map', label: '(地図表示)' },
 	{ value: 'self', label: '自分の担当' },
 ];
+// 地図の操作（区画情報の表示・ピンの追加）に割り当てる操作。2つに同じ操作は割り当てられない（app.js の「地図の操作」）
+const MAP_GESTURES = [
+	{ value: 'tap', label: '1タップ' },
+	{ value: 'double', label: '2タップ' },
+	{ value: 'longpress', label: '長押し（PCは右クリック）' },
+];
 
 function defaultSettings() {
 	return {
@@ -14,6 +20,8 @@ function defaultSettings() {
 		pollingStationVisible: true,
 		// 非表示にする種類を持つ（あとから種類が増えたとき、増えた分は表示になるように）
 		hiddenCommentCategories: [],
+		areaInfoGesture: 'tap',
+		pinGesture: 'longpress',
 	};
 }
 
@@ -31,6 +39,11 @@ function loadSettings() {
 	if (INITIAL_FILTERS.some((f) => f.value === saved.initialFilter)) settings.initialFilter = saved.initialFilter;
 	if (typeof saved.pollingStationVisible === 'boolean') settings.pollingStationVisible = saved.pollingStationVisible;
 	if (Array.isArray(saved.hiddenCommentCategories)) settings.hiddenCommentCategories = saved.hiddenCommentCategories;
+	const isGesture = (v) => MAP_GESTURES.some((g) => g.value === v);
+	if (isGesture(saved.areaInfoGesture) && isGesture(saved.pinGesture) && saved.areaInfoGesture !== saved.pinGesture) {
+		settings.areaInfoGesture = saved.areaInfoGesture;
+		settings.pinGesture = saved.pinGesture;
+	}
 	return settings;
 }
 

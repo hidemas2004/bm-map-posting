@@ -26,12 +26,14 @@ function forgetChangedUiState() {
 	}
 }
 
-function addOption(containerId, { type, name, label, checked, sampleColor, onChange }) {
+function addOption(containerId, { type, name, label, checked, disabled = false, sampleColor, onChange }) {
 	const labelEl = document.createElement('label');
+	if (disabled) labelEl.classList.add('disabled');
 	const input = document.createElement('input');
 	input.type = type;
 	if (name) input.name = name;
 	input.checked = checked;
+	input.disabled = disabled;
 	input.addEventListener('change', () => onChange(input.checked));
 	labelEl.appendChild(input);
 	if (sampleColor) {
@@ -47,7 +49,7 @@ function addOption(containerId, { type, name, label, checked, sampleColor, onCha
 }
 
 function render() {
-	for (const id of ['color-options', 'filter-options', 'checkbox-options']) document.getElementById(id).innerHTML = '';
+	for (const id of ['color-options', 'filter-options', 'checkbox-options', 'area-gesture-options', 'pin-gesture-options']) document.getElementById(id).innerHTML = '';
 
 	for (const c of ASSIGNED_FILL_COLORS) {
 		addOption('color-options', {
@@ -84,6 +86,25 @@ function render() {
 				update({ hiddenCommentCategories: checked ? others : [...others, category.value] });
 			},
 		});
+	}
+	// 区画情報の表示とピンの追加に同じ操作は割り当てられないので、もう一方で選んでいる操作は選べなくする
+	for (const [containerId, key, otherKey] of [
+		['area-gesture-options', 'areaInfoGesture', 'pinGesture'],
+		['pin-gesture-options', 'pinGesture', 'areaInfoGesture'],
+	]) {
+		for (const g of MAP_GESTURES) {
+			addOption(containerId, {
+				type: 'radio',
+				name: key,
+				label: g.label,
+				checked: settings[key] === g.value,
+				disabled: settings[otherKey] === g.value,
+				onChange: () => {
+					update({ [key]: g.value });
+					render();
+				},
+			});
+		}
 	}
 }
 
