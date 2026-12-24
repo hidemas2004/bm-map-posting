@@ -328,10 +328,10 @@ async function loadBoundary() {
 	geoLayer = L.geoJSON(geojson, {
 		renderer: boundaryRenderer,
 		style: (feature) => styleForArea(feature.properties.area_id),
-		onEachFeature: (feature, layer) => {
-			layer.on('click', () => openPopup(layer));
-		},
 	}).addTo(map);
+	// 区画のタップ等は、地図の操作の振り分け（handleMapGestureEvent）でまとめて扱う。
+	// 区画のイベントはこのグループを経由してから地図へ伝わる（e.propagatedFrom が区画）。
+	geoLayer.on('click dblclick contextmenu', (e) => handleMapGestureEvent(e, e.propagatedFrom));
 }
 
 /** 丁目単位の境界線を表示専用（太め・別色、クリック不可）で基本単位区レイヤーの上に重ねる。 */
@@ -412,10 +412,8 @@ document.getElementById('polling-station-toggle').addEventListener('change', (e)
 });
 
 // ---- 地図コメント（issue#24） ----
-// term/areaに紐付かない独立データ。地図上の任意地点を長押し／ダブルタップ／右クリックすると
-// 新規作成ポップアップを開く。Leafletは長押しを標準サポートしないため、touchstart系の生イベントで
-// 自前実装する。ダブルクリック/ダブルタップはLeaflet標準のdblclickイベントがPC・モバイル双方を
-// 正規化してくれるため、既定のズーム動作をコメント作成用に転用するだけでよい。
+// term/areaに紐付かない独立データ。地図上の任意地点で「設定」の「ピン（コメント）の追加」の操作
+// （既定は長押し）をすると新規作成ポップアップを開く。操作の振り分けは「地図の操作」の節を参照。
 
 async function loadComments() {
 	const res = await apiFetch('/api/comments');
@@ -485,26 +483,96 @@ function populateCommentFilterCheckboxes() {
 	}
 }
 
-const COMMENT_LONG_PRESS_MS = 600;
-const COMMENT_LONG_PRESS_MOVE_TOLERANCE_PX = 12;
-const COMMENT_GESTURE_DEBOUNCE_MS = 500;
-let lastCommentGestureAt = 0;
+// ---- 地図の操作（区画情報の表示・ピンの追加）の振り分け ----
+// 「設定」で、区画情報の表示（settings.areaInfoGesture、既定は1タップ）とピン（コメント）の追加
+// （settings.pinGesture、既定は長押し）に、それぞれ 1タップ(tap)／2タップ(double)／長押し(longpress) を
+// 割り当てる（同じ操作は割り当てられない。settings-store.js）。
+// - 1タップ=click、2タップ=dblclick（Leafletがスマホのダブルタップも正規化してくれる）、
+//   長押し=自前の長押し検出（Leafletは長押しを標準サポートしない）＋contextmenu（PCの右クリック。
+//   スマホの長押しでも端末によって発火するため、二重に開かないよう間引く）。
+// - 区画上のイベントは geoLayer（loadBoundary）から区画つきで届き、そのあと地図にも同じイベントが
+//   届くので、地図側では処理済みのものを無視する。区画外（背景）では区画情報は開かず、ピンだけ。
+const MAP_LONG_PRESS_MS = 600;
+const MAP_LONG_PRESS_MOVE_TOLERANCE_PX = 12;
+const MAP_LONG_PRESS_DEBOUNCE_MS = 500;
+// 長押しのあと指を離したときにclickが来る端末があるため、その間の1タップは無視する
+const MAP_TAP_AFTER_LONG_PRESS_IGNORE_MS = 800;
+// 1タップと2タップの両方を使う組み合わせでは、1タップをこの時間待ってから処理し、ダブルタップと区別する
+const MAP_TAP_DELAY_MS = 300;
+const MAP_TAP_NEEDS_DELAY = [settings.areaInfoGesture, settings.pinGesture].includes('double') &&
+	[settings.areaInfoGesture, settings.pinGesture].includes('tap');
+const GESTURE_BY_EVENT_TYPE = { click: 'tap', dblclick: 'double', contextmenu: 'longpress' };
+let lastLongPressAt = 0;
+let pendingTapTimer = null;
 
-function triggerCommentCreateGesture(latlng) {
-	const now = Date.now();
-	if (now - lastCommentGestureAt < COMMENT_GESTURE_DEBOUNCE_MS) return;
-	lastCommentGestureAt = now;
-	openCreateCommentPopup(latlng);
+function runMapGesture(gesture, latlng, areaLayer) {
+	if (gesture === 'longpress') {
+		const now = Date.now();
+		if (now - lastLongPressAt < MAP_LONG_PRESS_DEBOUNCE_MS) return;
+		lastLongPressAt = now;
+	}
+	if (areaLayer && settings.areaInfoGesture === gesture) openPopup(areaLayer);
+	else if (settings.pinGesture === gesture) openCreateCommentPopup(latlng);
+}
+
+function handleMapGestureEvent(e, areaLayer) {
+	const original = e.originalEvent;
+	if (e.type === 'contextmenu') L.DomEvent.preventDefault(original);
+	if (original) {
+		if (original._mapGestureHandled) return;
+		original._mapGestureHandled = true;
+		// 区画以外の線（GPS軌跡など、SVGで描かれクリックが地図へ伝わるもの）は、それ自身のポップアップに任せる
+		if (!areaLayer && original.target?.closest?.('path.leaflet-interactive')) return;
+	}
+	const gesture = GESTURE_BY_EVENT_TYPE[e.type];
+	if (gesture === 'double') {
+		clearTimeout(pendingTapTimer);
+		pendingTapTimer = null;
+	}
+	if (gesture === 'tap') {
+		if (Date.now() - lastLongPressAt < MAP_TAP_AFTER_LONG_PRESS_IGNORE_MS) return;
+		if (MAP_TAP_NEEDS_DELAY) {
+			clearTimeout(pendingTapTimer);
+			pendingTapTimer = setTimeout(() => {
+				pendingTapTimer = null;
+				runMapGesture('tap', e.latlng, areaLayer);
+			}, MAP_TAP_DELAY_MS);
+			return;
+		}
+	}
+	runMapGesture(gesture, e.latlng, areaLayer);
+}
+
+/** latlng を含む区画のレイヤー（なければnull）。長押しは自前検出で区画のイベントを経由しないため、座標から求める。 */
+function findAreaLayerAt(latlng) {
+	if (!geoLayer) return null;
+	const inRing = (ring) => {
+		let inside = false;
+		for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+			const a = ring[i];
+			const b = ring[j];
+			if (a.lat > latlng.lat !== b.lat > latlng.lat && latlng.lng < ((b.lng - a.lng) * (latlng.lat - a.lat)) / (b.lat - a.lat) + a.lng) {
+				inside = !inside;
+			}
+		}
+		return inside;
+	};
+	// Polygon は [外周, 穴...]、MultiPolygon は [[外周, 穴...], ...]（L.Polygon#getLatLngs の形）
+	const inPolygon = (rings) => inRing(rings[0]) && !rings.slice(1).some(inRing);
+	let found = null;
+	geoLayer.eachLayer((layer) => {
+		if (found || !layer.getBounds().contains(latlng)) return;
+		const latlngs = layer.getLatLngs();
+		const polygons = Array.isArray(latlngs[0]?.[0]) ? latlngs : [latlngs];
+		if (polygons.some(inPolygon)) found = layer;
+	});
+	return found;
 }
 
 map.doubleClickZoom.disable();
-map.on('dblclick', (e) => triggerCommentCreateGesture(e.latlng));
-map.on('contextmenu', (e) => {
-	L.DomEvent.preventDefault(e.originalEvent);
-	triggerCommentCreateGesture(e.latlng);
-});
+map.on('click dblclick contextmenu', (e) => handleMapGestureEvent(e, null));
 
-(function setupCommentLongPress() {
+(function setupMapLongPress() {
 	const container = map.getContainer();
 	let timer = null;
 	let startPoint = null;
@@ -518,18 +586,18 @@ map.on('contextmenu', (e) => {
 	container.addEventListener(
 		'touchstart',
 		(e) => {
-			if (e.touches.length !== 1) {
-				clear();
-				return;
-			}
+			clear();
+			if (e.touches.length !== 1) return;
+			// ピン・ポップアップ・ボタン・軌跡の線などの上では、地図の長押しとして扱わない
+			if (e.target.closest?.('.leaflet-marker-icon, .leaflet-popup, .leaflet-control, path.leaflet-interactive')) return;
 			const touch = e.touches[0];
 			startPoint = { x: touch.clientX, y: touch.clientY };
 			timer = setTimeout(() => {
 				const point = map.mouseEventToContainerPoint({ clientX: startPoint.x, clientY: startPoint.y });
 				const latlng = map.containerPointToLatLng(point);
 				clear();
-				triggerCommentCreateGesture(latlng);
-			}, COMMENT_LONG_PRESS_MS);
+				runMapGesture('longpress', latlng, findAreaLayerAt(latlng));
+			}, MAP_LONG_PRESS_MS);
 		},
 		{ passive: true },
 	);
@@ -541,7 +609,7 @@ map.on('contextmenu', (e) => {
 			const touch = e.touches[0];
 			const dx = touch.clientX - startPoint.x;
 			const dy = touch.clientY - startPoint.y;
-			if (Math.hypot(dx, dy) > COMMENT_LONG_PRESS_MOVE_TOLERANCE_PX) clear();
+			if (Math.hypot(dx, dy) > MAP_LONG_PRESS_MOVE_TOLERANCE_PX) clear();
 		},
 		{ passive: true },
 	);

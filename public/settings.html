@@ -15,6 +15,7 @@
   .settings-options { display: flex; flex-wrap: wrap; gap: 4px 20px; }
   .settings-options label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 15px; cursor: pointer; }
   .settings-options input { width: 18px; height: 18px; margin: 0; }
+  .settings-options label.disabled { color: #9ca3af; cursor: not-allowed; }
   #color-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .color-sample { width: 56px; height: 20px; border: 1px solid #2563eb; }
   .settings-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -46,6 +47,14 @@
     <div class="settings-options" id="filter-options" role="radiogroup" aria-labelledby="filter-title"></div>
     <h3 id="checkbox-title">チェックを入れておく項目</h3>
     <div class="settings-options" id="checkbox-options" role="group" aria-labelledby="checkbox-title"></div>
+  </section>
+  <section class="settings-card">
+    <h2>地図の操作</h2>
+    <p>区画の情報を表示する操作と、ピン（コメント）を追加する操作を選べます。2つに同じ操作は選べません。誤ってタップしたときに区画の情報が出るのが煩わしい場合は、区画の情報を「2タップ」にしてください。</p>
+    <h3 id="area-gesture-title">区画の情報を表示</h3>
+    <div class="settings-options" id="area-gesture-options" role="radiogroup" aria-labelledby="area-gesture-title"></div>
+    <h3 id="pin-gesture-title">ピン（コメント）を追加</h3>
+    <div class="settings-options" id="pin-gesture-options" role="radiogroup" aria-labelledby="pin-gesture-title"></div>
   </section>
   <div class="settings-actions">
     <button type="button" id="confirm-button">確定</button>
